@@ -7,4 +7,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -c "import urllib.parse" && python3 tools/diag2.py
+      - run: python3 -c "import urllib.parse" && python3 tools/diag3.py
