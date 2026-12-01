@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,8 +26,30 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk LT-Radijas.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: LT-Radijas-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: LT-Radijas.apk
+
+      # APK paskelbiamas „Releases“ puslapyje – jį galima parsisiųsti tiesiai telefonu
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: LT Radijas (build ${{ github.run_number }})
+          make_latest: true
+          files: LT-Radijas.apk
+
+      # Kopija atskiroje šakoje „apk“
+      - name: Push APK to apk branch
+        run: |
+          mkdir /tmp/out && cp LT-Radijas.apk /tmp/out/
+          cd /tmp/out
+          git init -q -b apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add LT-Radijas.apk
+          git commit -qm "APK build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk
