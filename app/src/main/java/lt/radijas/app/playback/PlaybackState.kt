@@ -1,6 +1,5 @@
 package lt.radijas.app.playback
 
-import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -32,7 +31,10 @@ object SleepTimer {
     }
 }
 
-/** MediaItem be adreso – adresą parenka servisas (onSetMediaItems). */
+/**
+ * MediaItem be adreso – adresą parenka servisas (onSetMediaItems).
+ * Logotipas perduodamas kaip content:// (žr. ArtworkProvider), kad jį matytų ir Android Auto.
+ */
 fun Station.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setMediaId(id)
@@ -40,7 +42,9 @@ fun Station.toMediaItem(): MediaItem =
             MediaMetadata.Builder()
                 .setTitle(name)
                 .setStation(name)
-                .setArtworkUri(logoUrl?.let { Uri.parse(it) })
+                .setArtworkUri(ArtworkProvider.uriFor(logoUrl))
+                .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+                .setGenre(genre)
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build()

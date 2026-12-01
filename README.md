@@ -13,6 +13,16 @@ Lietuviškų radijo stočių grotuvas asmeniniam naudojimui.
 - Paieška, galima pridėti savo stotį. Ilgai palaikius stotį, galima pakeisti jos srauto adresą.
 - Stočių adresai ir logotipai automatiškai atnaujinami iš atviro katalogo radio-browser.info.
 
+## Android Auto
+Automobilio ekrane rodomi du sąrašai, „Mėgstamos“ ir „Visos stotys“. Galima ieškoti stoties ir naudoti balso komandą, pvz.: „Ok Google, paleisk Laluna per LT Radijas“.
+
+Programėlė įdiegta ne iš Google Play, todėl Android Auto jos pagal nutylėjimą nerodo. Kaip tai įjungti (reikia padaryti vieną kartą):
+1. Telefone atidarykite **Android Auto nustatymus**: *Nustatymai → Prijungti įrenginiai → Ryšio nuostatos → Android Auto*, arba Android Auto programėlę.
+2. Slinkite į apačią ir **10 kartų paspauskite „Versija“**. Sutikite įjungti kūrėjo režimą.
+3. Viršuje ⋮ → **Kūrėjo nustatymai** → pažymėkite **„Nežinomi šaltiniai“** (*Unknown sources*).
+4. Grįžkite į Android Auto nustatymus → **Tvarkyti paleidimo priemonę** (*Customise launcher*) → įjunkite **LT Radijas**.
+5. Prijunkite telefoną prie automobilio.
+
 ## Kaip surinkti APK
 1. Išarchyvuokite projektą ir Android Studio pasirinkite **File → Open**, tada nurodykite aplanką `LietuviskasRadijas`.
 2. Palaukite, kol baigsis Gradle sinchronizacija. Pirmą kartą ji gali užtrukti kelias minutes.

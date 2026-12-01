@@ -5,11 +5,13 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -23,7 +25,10 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +37,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,7 +51,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Grojimas fone. Media3 MediaSessionService pati rūpinasi:
+ * Grojimas fone ir Android Auto. Media3 MediaLibraryService pati rūpinasi:
  *  - foreground servisu ir pranešimu su ⏮ ⏯ ⏭,
  *  - valdymu užrakintame ekrane, ausinių / Bluetooth / laikrodžio mygtukais,
  *  - garso fokusu (skambučiai, navigacija) ir ausinių ištraukimu.
@@ -58,9 +65,9 @@ import kotlin.math.min
  *  - miego laikmatis su švelniu nutildymu.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
     private lateinit var player: RadioPlayer
     private lateinit var repo: StationRepository
@@ -116,8 +123,7 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        mediaSession = MediaSession.Builder(this, player)
-            .setCallback(SessionCallback())
+        mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback())
             .setSessionActivity(openApp)
             .build()
 
@@ -129,9 +135,10 @@ class PlaybackService : MediaSessionService() {
 
         connectivity.registerDefaultNetworkCallback(networkCallback)
         observeSleepTimer()
+        observeLibraryChanges()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     /** Nubraukus programėlę iš naujausių sąrašo radijas groja toliau; jei sustabdytas – servisas baigiamas. */
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -342,10 +349,81 @@ class PlaybackService : MediaSessionService() {
     }
 
     // ------------------------------------------------------------------
-    // Valdiklių užklausos: stoties ID -> tikras srauto adresas
+    // Valdiklių užklausos ir Android Auto naršymas
     // ------------------------------------------------------------------
 
-    private inner class SessionCallback : MediaSession.Callback {
+    private inner class LibraryCallback : MediaLibrarySession.Callback {
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val extras = Bundle().apply {
+                putBoolean(CONTENT_STYLE_SUPPORTED, true)
+                putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST)
+                putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_GRID)
+                putBoolean(SEARCH_SUPPORTED, true)
+            }
+            val rootParams = MediaLibraryService.LibraryParams.Builder().setExtras(extras).build()
+            return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT_ID, "LT Radijas"), rootParams))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items: List<MediaItem> = when (parentId) {
+                ROOT_ID -> listOf(folder(FAVORITES_ID, "Mėgstamos"), folder(ALL_ID, "Visos stotys"))
+                FAVORITES_ID -> repo.favoriteStations().map { it.toMediaItem() }
+                ALL_ID -> repo.visibleStations().map { it.toMediaItem() }
+                else -> emptyList()
+            }
+            return Futures.immediateFuture(LibraryResult.ofItemList(paged(items, page, pageSize), params))
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val item = when (mediaId) {
+                ROOT_ID -> folder(ROOT_ID, "LT Radijas")
+                FAVORITES_ID -> folder(FAVORITES_ID, "Mėgstamos")
+                ALL_ID -> folder(ALL_ID, "Visos stotys")
+                else -> repo.stationById(mediaId)?.toMediaItem()
+            }
+            return Futures.immediateFuture(
+                if (item != null) LibraryResult.ofItem(item, null)
+                else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+            )
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            session.notifySearchResultChanged(browser, query, repo.search(query).size, params)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = repo.search(query).map { it.toMediaItem() }
+            return Futures.immediateFuture(LibraryResult.ofItemList(paged(items, page, pageSize), params))
+        }
 
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -355,8 +433,12 @@ class PlaybackService : MediaSessionService() {
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             urlIndex.clear()
-            val startId = mediaItems.getOrNull(max(0, startIndex))?.mediaId
-            val resolved = resolveItems(mediaItems)
+            var ids = mediaItems.mapNotNull { stationIdFor(it) }
+            val startId = mediaItems.getOrNull(max(0, startIndex))?.let { stationIdFor(it) } ?: ids.firstOrNull()
+            // Android Auto / balsas paleidžia vieną stotį – grojaraštis papildomas mėgstamomis, kad veiktų ⏮ ⏭
+            if (ids.size == 1) ids = repo.playlistFor(ids[0]).map { it.id }.ifEmpty { ids }
+            val resolved = resolveIds(ids)
+            check(resolved.isNotEmpty()) { "Nerasta ką groti" }
             val newIndex = max(0, resolved.indexOfFirst { it.mediaId == startId })
             MediaSession.MediaItemsWithStartPosition(resolved, newIndex, C.TIME_UNSET)
         }
@@ -366,40 +448,91 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = scope.future {
-            resolveItems(mediaItems).toMutableList()
+            resolveIds(mediaItems.mapNotNull { stationIdFor(it) }).toMutableList()
         }
 
-        /** Bluetooth / ausinių „play“, kai programėlė išjungta – paleidžiama paskutinė stotis. */
+        /** Bluetooth / ausinių / automobilio „play“, kai programėlė išjungta – paleidžiama paskutinė stotis. */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val lastId = repo.lastStationId() ?: repo.favorites.value.firstOrNull()
-            val list = repo.playlistFor(lastId)
-            check(list.isNotEmpty()) { "Nėra ką groti" }
-            val items = resolveItems(list.map { it.toMediaItem() })
-            check(items.isNotEmpty()) { "Nėra srauto adresų" }
+            val items = resolveIds(repo.playlistFor(lastId).map { it.id })
+            check(items.isNotEmpty()) { "Nėra ką groti" }
             val index = max(0, items.indexOfFirst { it.mediaId == lastId })
             MediaSession.MediaItemsWithStartPosition(items, index, C.TIME_UNSET)
         }
     }
 
-    private suspend fun resolveItems(items: List<MediaItem>): List<MediaItem> {
+    /**
+     * Stoties ID iš užklausos. Balso komanda („Ok Google, paleisk Laluna per LT Radijas“)
+     * atkeliauja kaip MediaItem be ID, bet su paieškos tekstu.
+     */
+    private fun stationIdFor(item: MediaItem): String? {
+        if (item.mediaId.isNotEmpty() && repo.stationById(item.mediaId) != null) return item.mediaId
+        val query = item.requestMetadata.searchQuery?.trim()
+        if (query != null) {
+            if (query.isEmpty()) return repo.lastStationId() ?: repo.favorites.value.firstOrNull()
+            return repo.search(query).firstOrNull()?.id
+        }
+        return null
+    }
+
+    private fun folder(id: String, title: String): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+                    .build()
+            )
+            .build()
+
+    private fun paged(items: List<MediaItem>, page: Int, pageSize: Int): ImmutableList<MediaItem> {
+        if (pageSize <= 0 || pageSize == Int.MAX_VALUE) return ImmutableList.copyOf(items)
+        val from = (page.toLong() * pageSize).coerceAtMost(items.size.toLong()).toInt()
+        return ImmutableList.copyOf(items.drop(from).take(pageSize))
+    }
+
+    /** Android Auto sąrašai atnaujinami, kai pasikeičia mėgstamos, paslėptos ar stočių duomenys. */
+    private fun observeLibraryChanges() {
+        scope.launch {
+            combine(repo.stations, repo.favorites, repo.hidden) { _, _, _ -> }.drop(1).collect {
+                mediaSession?.let { s ->
+                    s.notifyChildrenChanged(FAVORITES_ID, repo.favoriteStations().size, null)
+                    s.notifyChildrenChanged(ALL_ID, repo.visibleStations().size, null)
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveIds(ids: List<String>): List<MediaItem> {
         var stations = repo.allStations()
-        val missing = items.any { mi -> stations.firstOrNull { it.id == mi.mediaId }?.urls.isNullOrEmpty() }
-        if (missing) {
-            // Pirmas paleidimas be interneto podėlio – palaukiam Radio Browser
+        if (ids.any { id -> stations.firstOrNull { it.id == id }?.urls.isNullOrEmpty() }) {
+            // Pirmas paleidimas be podėlio – palaukiam Radio Browser
             withTimeoutOrNull(8_000) { repo.refreshFromRadioBrowser(force = false) }
             stations = repo.allStations()
         }
-        return items.mapNotNull { mi ->
-            val st = stations.firstOrNull { it.id == mi.mediaId } ?: return@mapNotNull null
+        return ids.mapNotNull { id ->
+            val st = stations.firstOrNull { it.id == id } ?: return@mapNotNull null
             val url = st.urls.firstOrNull() ?: return@mapNotNull null
             st.toMediaItem().withStreamUri(PlaylistResolver.resolve(url))
         }
     }
 
     private companion object {
+        const val ROOT_ID = "root"
+        const val FAVORITES_ID = "favorites"
+        const val ALL_ID = "all"
+        const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
+        const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
+        const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
+        const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
+        const val CONTENT_STYLE_LIST = 1
+        const val CONTENT_STYLE_GRID = 2
         const val LOADER_RETRIES = 6
         const val FAILURES_BEFORE_SWITCH = 2
         const val BUFFERING_TIMEOUT_MS = 25_000L

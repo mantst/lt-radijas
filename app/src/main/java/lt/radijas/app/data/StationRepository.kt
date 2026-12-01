@@ -52,6 +52,24 @@ class StationRepository(context: Context) {
         return _favorites.value.filter { it !in hidden }.mapNotNull { map[it] }
     }
 
+    /** Visos stotys be paslėptų (Android Auto sąrašui). */
+    fun visibleStations(): List<Station> = allStations().filter { it.id !in _hidden.value }
+
+    /** Stoties paieška pagal pavadinimą (balso komandoms ir Android Auto paieškai). */
+    fun search(query: String): List<Station> {
+        val q = RadioBrowser.normalize(query)
+        if (q.isEmpty()) return emptyList()
+        val list = visibleStations()
+        val exact = list.filter { RadioBrowser.normalize(it.name) == q }
+        if (exact.isNotEmpty()) return exact
+        val plainQ = q.joinToString(" ")
+        return list.filter { st ->
+            val n = RadioBrowser.normalize(st.name)
+            n.containsAll(q) || n.joinToString(" ").contains(plainQ) ||
+                st.genre.lowercase().contains(query.trim().lowercase())
+        }
+    }
+
     // ---------- Paslėptos stotys ----------
 
     private val _hidden = MutableStateFlow(
