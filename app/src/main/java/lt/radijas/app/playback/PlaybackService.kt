@@ -1,0 +1,409 @@
+package lt.radijas.app.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import lt.radijas.app.R
+import lt.radijas.app.RadioApp
+import lt.radijas.app.data.StationRepository
+import lt.radijas.app.data.USER_AGENT
+import lt.radijas.app.ui.MainActivity
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Grojimas fone. Media3 MediaSessionService pati rūpinasi:
+ *  - foreground servisu ir pranešimu su ⏮ ⏯ ⏭,
+ *  - valdymu užrakintame ekrane, ausinių / Bluetooth / laikrodžio mygtukais,
+ *  - garso fokusu (skambučiai, navigacija) ir ausinių ištraukimu.
+ *
+ * Čia pridėta radijui svarbi logika:
+ *  - automatinis prisijungimas iš naujo nutrūkus ryšiui (su didėjančiu laukimu),
+ *  - tinklo stebėjimas: grįžus internetui srautas paleidžiamas iš karto,
+ *  - „užstrigusio“ buferio sargas,
+ *  - perjungimas į atsarginį srauto adresą, jei pagrindinis neveikia,
+ *  - dainos pavadinimas iš ICY metaduomenų,
+ *  - miego laikmatis su švelniu nutildymu.
+ */
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+
+    private var mediaSession: MediaSession? = null
+    private lateinit var exo: ExoPlayer
+    private lateinit var player: RadioPlayer
+    private lateinit var repo: StationRepository
+    private lateinit var connectivity: ConnectivityManager
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var retryJob: Job? = null
+    private var watchdogJob: Job? = null
+    private var retryAttempt = 0
+    private var failuresOnUrl = 0
+    private val urlIndex = mutableMapOf<String, Int>()
+    private var lastForcedRefresh = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        repo = (application as RadioApp).repository
+        connectivity = getSystemService(ConnectivityManager::class.java)
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory))
+            // ExoPlayer pats kelis kartus bando atnaujinti krovimą, kol groja buferis
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(LOADER_RETRIES))
+
+        // Didesnis buferis – trumpi ryšio trūkiai (tuneliai, Wi-Fi -> 4G) nesigirdi
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(20_000, 60_000, 2_500, 5_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK) // CPU ir Wi-Fi neužmiega užrakinus ekraną
+            .build()
+        exo.repeatMode = Player.REPEAT_MODE_ALL
+        exo.addListener(playerListener)
+        player = RadioPlayer(exo)
+
+        val openApp = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(SessionCallback())
+            .setSessionActivity(openApp)
+            .build()
+
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply {
+                setSmallIcon(R.drawable.ic_notification)
+            }
+        )
+
+        connectivity.registerDefaultNetworkCallback(networkCallback)
+        observeSleepTimer()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    /** Nubraukus programėlę iš naujausių sąrašo radijas groja toliau; jei sustabdytas – servisas baigiamas. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val p = mediaSession?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        mediaSession?.run {
+            player.release()
+            release()
+        }
+        mediaSession = null
+        PlaybackStatus.set(null)
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------
+    // Grotuvo įvykiai
+    // ------------------------------------------------------------------
+
+    private val playerListener = object : Player.Listener {
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (!exo.playWhenReady) return
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                exo.seekToDefaultPosition()
+                exo.prepare()
+                return
+            }
+            // Jei interneto nėra, adresas nekaltas – tiesiog laukiam ryšio
+            if (isOnline()) failuresOnUrl++
+            scheduleRetry(immediate = false)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) {
+                retryAttempt = 0
+                failuresOnUrl = 0
+                retryJob?.cancel()
+                PlaybackStatus.set(null)
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            watchdogJob?.cancel()
+            if (playbackState == Player.STATE_BUFFERING && exo.playWhenReady) {
+                watchdogJob = scope.launch {
+                    delay(BUFFERING_TIMEOUT_MS)
+                    if (exo.playbackState == Player.STATE_BUFFERING && exo.playWhenReady) {
+                        // Srautas „pakibo“ – jungiamės iš naujo
+                        if (isOnline()) failuresOnUrl++
+                        exo.stop()
+                        scheduleRetry(immediate = true)
+                    }
+                }
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) {
+                retryJob?.cancel()
+                watchdogJob?.cancel()
+                PlaybackStatus.set(null)
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            retryAttempt = 0
+            failuresOnUrl = 0
+            retryJob?.cancel()
+            PlaybackStatus.set(null)
+            mediaItem?.mediaId?.let { repo.setLastStation(it) }
+            if (mediaItem?.mediaMetadata?.artist != null) updateSong(null)
+        }
+
+        override fun onMetadata(metadata: Metadata) {
+            for (i in 0 until metadata.length()) {
+                val entry = metadata.get(i)
+                if (entry is IcyInfo) {
+                    val title = entry.title?.trim()?.takeIf { it.isNotEmpty() && it != "-" }
+                    updateSong(title)
+                }
+            }
+        }
+    }
+
+    /** Dainos pavadinimas rodomas pranešime ir užrakinimo ekrane (kaip „atlikėjas“). */
+    private fun updateSong(song: String?) {
+        val item = exo.currentMediaItem ?: return
+        if (item.mediaMetadata.artist?.toString() == song) return
+        val meta = item.mediaMetadata.buildUpon().setArtist(song).build()
+        // Tas pats adresas -> ExoPlayer atnaujina tik metaduomenis, grojimas nenutrūksta
+        exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(meta).build())
+    }
+
+    // ------------------------------------------------------------------
+    // Prisijungimas iš naujo
+    // ------------------------------------------------------------------
+
+    private fun scheduleRetry(immediate: Boolean) {
+        retryJob?.cancel()
+        if (!isOnline()) {
+            PlaybackStatus.set("Nėra interneto ryšio – laukiama…")
+            return // tęs networkCallback
+        }
+        val delayMs = if (immediate) 500L else BACKOFF_MS[min(retryAttempt, BACKOFF_MS.lastIndex)]
+        retryAttempt++
+        PlaybackStatus.set("Ryšys nutrūko – jungiamasi iš naujo ($retryAttempt)…")
+        retryJob = scope.launch {
+            delay(delayMs)
+            reconnect()
+        }
+    }
+
+    private suspend fun reconnect() {
+        if (!exo.playWhenReady || exo.mediaItemCount == 0) return
+        if (!isOnline()) {
+            PlaybackStatus.set("Nėra interneto ryšio – laukiama…")
+            return
+        }
+        if (failuresOnUrl >= FAILURES_BEFORE_SWITCH) {
+            failuresOnUrl = 0
+            switchToNextUrl()
+        }
+        if (exo.playbackState == Player.STATE_IDLE) {
+            exo.prepare()
+        }
+    }
+
+    /** Pagrindinis adresas neveikia – bandom kitą; visus išbandžius atnaujinam iš Radio Browser. */
+    private suspend fun switchToNextUrl() {
+        val item = exo.currentMediaItem ?: return
+        val index = exo.currentMediaItemIndex
+        val stationId = item.mediaId
+        var urls = repo.stationById(stationId)?.urls ?: return
+        var next = (urlIndex[stationId] ?: 0) + 1
+        if (next >= urls.size) {
+            if (maybeForceRefresh()) {
+                urls = repo.stationById(stationId)?.urls ?: urls
+            }
+            next = 0
+        }
+        if (urls.isEmpty()) return
+        urlIndex[stationId] = next
+        val uri = PlaylistResolver.resolve(urls[next])
+        if (uri != item.localConfiguration?.uri?.toString()) {
+            // Svarbu: per laukimą vartotojas galėjo perjungti stotį
+            if (exo.currentMediaItem?.mediaId == stationId) {
+                exo.replaceMediaItem(index, item.withStreamUri(uri))
+            }
+        }
+    }
+
+    private suspend fun maybeForceRefresh(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (lastForcedRefresh != 0L && now - lastForcedRefresh < 10 * 60_000L) return false
+        lastForcedRefresh = now
+        return repo.refreshFromRadioBrowser(force = true)
+    }
+
+    private fun isOnline(): Boolean {
+        val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            scope.launch { onNetworkAvailable() }
+        }
+    }
+
+    private suspend fun onNetworkAvailable() {
+        if (!exo.playWhenReady || exo.mediaItemCount == 0) return
+        if (exo.playbackState == Player.STATE_IDLE || exo.playerError != null) {
+            retryJob?.cancel()
+            retryAttempt = 0
+            PlaybackStatus.set("Ryšys atsirado – jungiamasi…")
+            delay(1_000) // leidžiam tinklui nusistovėti
+            reconnect()
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Miego laikmatis
+    // ------------------------------------------------------------------
+
+    private fun observeSleepTimer() {
+        scope.launch {
+            SleepTimer.endsAt.collectLatest { endsAt ->
+                exo.volume = 1f
+                if (endsAt == null) return@collectLatest
+                while (true) {
+                    val left = endsAt - SystemClock.elapsedRealtime()
+                    if (left <= 0) break
+                    if (left < FADE_MS) exo.volume = left.toFloat() / FADE_MS
+                    delay(min(left, 500L))
+                }
+                player.pause()
+                exo.volume = 1f
+                SleepTimer.cancel()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Valdiklių užklausos: stoties ID -> tikras srauto adresas
+    // ------------------------------------------------------------------
+
+    private inner class SessionCallback : MediaSession.Callback {
+
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            urlIndex.clear()
+            val startId = mediaItems.getOrNull(max(0, startIndex))?.mediaId
+            val resolved = resolveItems(mediaItems)
+            val newIndex = max(0, resolved.indexOfFirst { it.mediaId == startId })
+            MediaSession.MediaItemsWithStartPosition(resolved, newIndex, C.TIME_UNSET)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            resolveItems(mediaItems).toMutableList()
+        }
+
+        /** Bluetooth / ausinių „play“, kai programėlė išjungta – paleidžiama paskutinė stotis. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            val lastId = repo.lastStationId() ?: repo.favorites.value.firstOrNull()
+            val list = repo.playlistFor(lastId)
+            check(list.isNotEmpty()) { "Nėra ką groti" }
+            val items = resolveItems(list.map { it.toMediaItem() })
+            check(items.isNotEmpty()) { "Nėra srauto adresų" }
+            val index = max(0, items.indexOfFirst { it.mediaId == lastId })
+            MediaSession.MediaItemsWithStartPosition(items, index, C.TIME_UNSET)
+        }
+    }
+
+    private suspend fun resolveItems(items: List<MediaItem>): List<MediaItem> {
+        var stations = repo.allStations()
+        val missing = items.any { mi -> stations.firstOrNull { it.id == mi.mediaId }?.urls.isNullOrEmpty() }
+        if (missing) {
+            // Pirmas paleidimas be interneto podėlio – palaukiam Radio Browser
+            withTimeoutOrNull(8_000) { repo.refreshFromRadioBrowser(force = false) }
+            stations = repo.allStations()
+        }
+        return items.mapNotNull { mi ->
+            val st = stations.firstOrNull { it.id == mi.mediaId } ?: return@mapNotNull null
+            val url = st.urls.firstOrNull() ?: return@mapNotNull null
+            st.toMediaItem().withStreamUri(PlaylistResolver.resolve(url))
+        }
+    }
+
+    private companion object {
+        const val LOADER_RETRIES = 6
+        const val FAILURES_BEFORE_SWITCH = 2
+        const val BUFFERING_TIMEOUT_MS = 25_000L
+        const val FADE_MS = 15_000L
+        val BACKOFF_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
+    }
+}
