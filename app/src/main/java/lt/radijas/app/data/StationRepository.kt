@@ -45,9 +45,24 @@ class StationRepository(context: Context) {
 
     fun stationById(id: String?): Station? = id?.let { i -> allStations().firstOrNull { it.id == i } }
 
+    /** Mėgstamos be paslėptų. */
     fun favoriteStations(): List<Station> {
         val map = allStations().associateBy { it.id }
-        return _favorites.value.mapNotNull { map[it] }
+        val hidden = _hidden.value
+        return _favorites.value.filter { it !in hidden }.mapNotNull { map[it] }
+    }
+
+    // ---------- Paslėptos stotys ----------
+
+    private val _hidden = MutableStateFlow(
+        prefs.getString(KEY_HIDDEN, "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+    )
+    val hidden: StateFlow<Set<String>> = _hidden
+
+    fun setHidden(id: String, hide: Boolean) {
+        val set = if (hide) _hidden.value + id else _hidden.value - id
+        _hidden.value = set
+        prefs.edit().putString(KEY_HIDDEN, set.joinToString(",")).apply()
     }
 
     /** Grojaraštis: mėgstamos stotys (⏮ ⏭ perjungia tik jas). Nemėgstama stotis dedama priekyje. */
@@ -64,10 +79,11 @@ class StationRepository(context: Context) {
     ): List<Station> {
         val builtIn = BuiltInStations.all.map { d ->
             val m = rb[d.id]
+            // Eilė: rankinis adresas -> patikrinti adresai -> atsarginiai iš katalogo
             val urls = buildList {
                 overrides[d.id]?.let { add(it) }
-                m?.urls?.let { addAll(it) }
-                d.fallbackUrl?.let { add(it) }
+                addAll(d.urls)
+                m?.urls?.filter { u -> d.blockUrls.none { u.contains(it, ignoreCase = true) } }?.let { addAll(it) }
             }.distinct()
             Station(d.id, d.name, d.genre, d.city, m?.logo, urls)
         }
@@ -92,8 +108,10 @@ class StationRepository(context: Context) {
         val list = _favorites.value.toMutableList()
         val from = list.indexOf(id)
         if (from < 0) return
-        val to = (from + delta).coerceIn(0, list.lastIndex)
-        if (to == from) return
+        // Šokam per paslėptas stotis iki artimiausios matomos
+        var to = from + delta
+        while (to in list.indices && list[to] in _hidden.value) to += delta
+        if (to !in list.indices) return
         list.removeAt(from)
         list.add(to, id)
         saveFavorites(list)
@@ -170,6 +188,7 @@ class StationRepository(context: Context) {
         try {
             val list = RadioBrowser.fetchLithuanian()
             val map = BuiltInStations.all
+                .filter { it.aliases.isNotEmpty() }
                 .mapNotNull { d -> RadioBrowser.match(d.aliases, list)?.let { d.id to it } }
                 .toMap()
             if (map.isNotEmpty()) saveRb(map)
@@ -220,6 +239,7 @@ class StationRepository(context: Context) {
         const val KEY_RB = "rb_cache"
         const val KEY_RB_TIME = "rb_time"
         const val KEY_LAST = "last_station"
+        const val KEY_HIDDEN = "hidden"
         const val RB_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000
     }
 }

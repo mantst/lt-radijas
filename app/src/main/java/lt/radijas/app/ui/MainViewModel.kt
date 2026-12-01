@@ -33,6 +33,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = (app as RadioApp).repository
     val stations = repo.stations
     val favorites = repo.favorites
+    val hidden = repo.hidden
     val refreshing = repo.refreshing
     val status = PlaybackStatus.message
     val sleepEndsAt = SleepTimer.endsAt

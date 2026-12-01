@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -60,8 +62,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -109,6 +113,7 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val sleepEndsAt by vm.sleepEndsAt.collectAsStateWithLifecycle()
+    val hiddenIds by vm.hidden.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(if (favIds.isEmpty()) 1 else 0) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -119,14 +124,19 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
     var showSleep by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Station?>(null) }
+    var showHidden by remember { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val byId = remember(stations) { stations.associateBy { it.id } }
-    val favStations = remember(favIds, byId) { favIds.mapNotNull { byId[it] } }
-    val shown = remember(tab, stations, favStations, query) {
-        val base = if (tab == 0) favStations else stations
+    val visible = remember(stations, hiddenIds) { stations.filter { it.id !in hiddenIds } }
+    val favStations = remember(favIds, byId, hiddenIds) {
+        favIds.filter { it !in hiddenIds }.mapNotNull { byId[it] }
+    }
+    val hiddenStations = remember(stations, hiddenIds) { stations.filter { it.id in hiddenIds } }
+    val shown = remember(tab, visible, favStations, query) {
+        val base = if (tab == 0) favStations else visible
         if (query.isBlank()) base else base.filter { matchesQuery(it, query) }
     }
 
@@ -192,6 +202,11 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Paslėptos stotys (${hiddenStations.size})") },
+                                leadingIcon = { Icon(Icons.Filled.VisibilityOff, null) },
+                                onClick = { menuOpen = false; showHidden = true },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Neleisti sistemai stabdyti") },
                                 leadingIcon = { Icon(Icons.Filled.BatteryAlert, null) },
                                 onClick = { menuOpen = false; onOpenBatterySettings() },
@@ -238,7 +253,8 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(shown, key = { it.id }) { st ->
-                        val favIndex = favIds.indexOf(st.id)
+                        val visibleFavIds = favStations.map { it.id }
+                        val favIndex = visibleFavIds.indexOf(st.id)
                         StationRow(
                             station = st,
                             isFavorite = favIndex >= 0,
@@ -246,7 +262,7 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                             isPlaying = st.id == player.stationId && player.isPlaying,
                             reorder = reorder && tab == 0,
                             canMoveUp = favIndex > 0,
-                            canMoveDown = favIndex in 0 until favIds.lastIndex,
+                            canMoveDown = favIndex in 0 until visibleFavIds.lastIndex,
                             onClick = { vm.play(st) },
                             onLongClick = { editing = st },
                             onToggleFavorite = { vm.repo.toggleFavorite(st.id) },
@@ -300,7 +316,28 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             currentOverride = vm.repo.overrideFor(st.id),
             onSave = { url -> vm.repo.setOverride(st.id, url); editing = null },
             onDelete = if (st.isCustom) ({ vm.repo.deleteCustom(st.id); editing = null }) else null,
+            onHide = {
+                vm.repo.setHidden(st.id, true)
+                editing = null
+                if (player.stationId == st.id) showPlayer = false
+                scope.launch {
+                    val res = snackbar.showSnackbar(
+                        message = "„${st.name}“ paslėpta",
+                        actionLabel = "Atšaukti",
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (res == SnackbarResult.ActionPerformed) vm.repo.setHidden(st.id, false)
+                }
+            },
             onDismiss = { editing = null },
+        )
+    }
+
+    if (showHidden) {
+        HiddenStationsDialog(
+            stations = hiddenStations,
+            onUnhide = { vm.repo.setHidden(it.id, false) },
+            onDismiss = { showHidden = false },
         )
     }
 }
@@ -698,6 +735,7 @@ private fun EditStationDialog(
     currentOverride: String?,
     onSave: (String?) -> Unit,
     onDelete: (() -> Unit)?,
+    onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var url by remember(station.id) { mutableStateOf(currentOverride ?: station.urls.firstOrNull().orEmpty()) }
@@ -723,8 +761,13 @@ private fun EditStationDialog(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onHide) {
+                    Icon(Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Slėpti stotį iš sąrašo")
+                }
                 if (onDelete != null) {
-                    Spacer(Modifier.height(8.dp))
                     TextButton(onClick = onDelete) {
                         Text("Ištrinti stotį", color = MaterialTheme.colorScheme.error)
                     }
@@ -743,6 +786,47 @@ private fun EditStationDialog(
                 TextButton(onClick = onDismiss) { Text("Atšaukti") }
             }
         },
+    )
+}
+
+@Composable
+private fun HiddenStationsDialog(
+    stations: List<Station>,
+    onUnhide: (Station) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Paslėptos stotys") },
+        text = {
+            if (stations.isEmpty()) {
+                Text(
+                    "Paslėptų stočių nėra. Stotį paslėpti galite ilgai ją palaikę sąraše.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn {
+                    items(stations, key = { it.id }) { st ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        ) {
+                            StationLogo(st.name, st.logoUrl, 36.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(st.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = { onUnhide(st) }) {
+                                Icon(Icons.Filled.Visibility, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Rodyti")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Uždaryti") } },
     )
 }
 
