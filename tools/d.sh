@@ -2,7 +2,7 @@
 UA="LietuviskasRadijas/1.0 (Android)"
 probe() { u="$1"; printf "%s -> " "$u"; curl -sS -k -m 8 -A "$UA" -H "Icy-MetaData: 1" -L -o /tmp/b.bin -D /tmp/h.txt --max-filesize 60000 "$u" 2>&1 | head -1 | cut -c1-60 | tr -d '\n'; grep -iE "^HTTP|content-type|icy-name|server:" /tmp/h.txt 2>/dev/null | tr -d '\r' | tr '\n' ' '; echo; rm -f /tmp/h.txt; }
 for base in http://saule-mp3.vinlita.lt https://saule-mp3.vinlita.lt; do
-  for p in /status-json.xsl / /stream /stream.mp3 /saule /saule.mp3 /live /radio /;; /saules /saules.mp3 /128 /mp3; do probe "$base$p"; done
+  for p in /status-json.xsl / /stream /stream.mp3 /saule /saule.mp3 /live /radio "/;" /saules /saules.mp3 /128 /mp3; do probe "$base$p"; done
 done
 echo "### status json"; curl -sk -m 8 http://saule-mp3.vinlita.lt/status-json.xsl | head -c 1500; echo
 echo "### orb"; for pg in https://onlineradiobox.com/lt/saules/ https://onlineradiobox.com/lt/saules/?cs=lt.saules; do curl -sSL -m 12 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120" "$pg" | grep -oiE 'stream="[^"]+"|data-stream[^ >]+|https?://[^"'"'"' <>]*vinlita[^"'"'"' <>]*' | sort -u | head; done
