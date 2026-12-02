@@ -24,8 +24,9 @@ class ArtworkProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val url = uri.getQueryParameter("u") ?: throw FileNotFoundException("Nėra adreso")
         val ctx = context ?: throw FileNotFoundException("Nėra konteksto")
+        uri.getQueryParameter("a")?.let { return openAsset(ctx, it) }
+        val url = uri.getQueryParameter("u") ?: throw FileNotFoundException("Nėra adreso")
         val repo = (ctx.applicationContext as RadioApp).repository
         if (repo.allStations().none { it.logoUrl == url }) throw FileNotFoundException("Nežinomas logotipas")
 
@@ -39,6 +40,22 @@ class ArtworkProvider : ContentProvider() {
             } catch (e: Exception) {
                 tmp.delete()
                 throw FileNotFoundException(e.message ?: "Klaida")
+            }
+        }
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    /** Programėlėje įdėtas logotipas: nukopijuojamas į podėlį ir atiduodamas kaip failas. */
+    private fun openAsset(ctx: android.content.Context, path: String): ParcelFileDescriptor {
+        if (!ASSET_PATH.matches(path)) throw FileNotFoundException("Netinkamas kelias")
+        val dir = File(ctx.cacheDir, "artwork").apply { mkdirs() }
+        val file = File(dir, "asset_" + path.substringAfterLast('/'))
+        if (!file.exists() || file.length() == 0L) {
+            try {
+                ctx.assets.open(path).use { input -> file.outputStream().use { input.copyTo(it) } }
+            } catch (e: Exception) {
+                file.delete()
+                throw FileNotFoundException(e.message ?: "Nėra failo")
             }
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -94,8 +111,18 @@ class ArtworkProvider : ContentProvider() {
         const val AUTHORITY = "lt.radijas.app.artwork"
         private const val MAX_BYTES = 3 * 1024 * 1024
 
-        fun uriFor(url: String?): Uri? = url?.takeIf { it.startsWith("http") }?.let {
-            Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("logo").appendQueryParameter("u", it).build()
+        private const val ASSET_PREFIX = "file:///android_asset/"
+        private val ASSET_PATH = Regex("^logos/[a-z0-9_]+\\.png$")
+
+        fun uriFor(url: String?): Uri? = when {
+            url == null -> null
+            url.startsWith(ASSET_PREFIX) ->
+                Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("asset")
+                    .appendQueryParameter("a", url.removePrefix(ASSET_PREFIX)).build()
+            url.startsWith("http") ->
+                Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("logo")
+                    .appendQueryParameter("u", url).build()
+            else -> null
         }
     }
 }

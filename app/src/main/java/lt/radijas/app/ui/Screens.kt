@@ -6,6 +6,25 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.platform.LocalConfiguration
+import lt.radijas.app.playback.AudioEffects
+import kotlin.math.roundToInt
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -125,6 +144,11 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Station?>(null) }
     var showHidden by remember { mutableStateOf(false) }
+    var showEq by remember { mutableStateOf(false) }
+
+    // Platus ekranas: telefonas horizontaliai, planšetė, automobilio multimedija
+    val cfg = LocalConfiguration.current
+    val wide = (cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) || cfg.screenWidthDp >= 840
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -183,6 +207,11 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                                 onClick = { menuOpen = false; showAdd = true },
                             )
                             DropdownMenuItem(
+                                text = { Text("Ekvalaizeris") },
+                                leadingIcon = { Icon(Icons.Filled.Equalizer, null) },
+                                onClick = { menuOpen = false; showEq = true },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Miego laikmatis") },
                                 leadingIcon = { Icon(Icons.Filled.Bedtime, null) },
                                 onClick = { menuOpen = false; showSleep = true },
@@ -217,7 +246,7 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             )
         },
         bottomBar = {
-            if (player.stationId != null) {
+            if (!wide && player.stationId != null) {
                 MiniPlayer(
                     state = player,
                     status = status,
@@ -228,54 +257,122 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             }
         },
     ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = { Text("Mėgstamos (${favStations.size})") },
-                )
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1; reorder = false },
-                    text = { Text("Visos stotys") },
-                )
-            }
-            if (tab == 0 && favStations.isEmpty()) {
-                EmptyFavorites()
-            } else if (shown.isEmpty()) {
-                CenterMessage("Nieko nerasta")
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(shown, key = { it.id }) { st ->
-                        val visibleFavIds = favStations.map { it.id }
-                        val favIndex = visibleFavIds.indexOf(st.id)
-                        StationRow(
-                            station = st,
-                            isFavorite = favIndex >= 0,
-                            isCurrent = st.id == player.stationId,
-                            isPlaying = st.id == player.stationId && player.isPlaying,
-                            reorder = reorder && tab == 0,
-                            canMoveUp = favIndex > 0,
-                            canMoveDown = favIndex in 0 until visibleFavIds.lastIndex,
-                            onClick = { vm.play(st) },
-                            onLongClick = { editing = st },
-                            onToggleFavorite = { vm.repo.toggleFavorite(st.id) },
-                            onMoveUp = { vm.repo.moveFavorite(st.id, -1) },
-                            onMoveDown = { vm.repo.moveFavorite(st.id, +1) },
-                        )
+        val stationsPane: @Composable (Modifier, Boolean) -> Unit = { mod, grid ->
+            Column(mod) {
+                if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                PrimaryTabRow(selectedTabIndex = tab) {
+                    Tab(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        text = { Text("Mėgstamos (${favStations.size})") },
+                    )
+                    Tab(
+                        selected = tab == 1,
+                        onClick = { tab = 1; reorder = false },
+                        text = { Text("Visos stotys") },
+                    )
+                }
+                val visibleFavIds = favStations.map { it.id }
+                if (tab == 0 && favStations.isEmpty()) {
+                    EmptyFavorites()
+                } else if (shown.isEmpty()) {
+                    CenterMessage("Nieko nerasta")
+                } else if (grid && !reorder) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 140.dp),
+                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(shown, key = { it.id }) { st ->
+                            StationTile(
+                                station = st,
+                                isFavorite = st.id in visibleFavIds,
+                                isCurrent = st.id == player.stationId,
+                                isPlaying = st.id == player.stationId && player.isPlaying,
+                                onClick = { vm.play(st) },
+                                onLongClick = { editing = st },
+                                onToggleFavorite = { vm.repo.toggleFavorite(st.id) },
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(shown, key = { it.id }) { st ->
+                            val favIndex = visibleFavIds.indexOf(st.id)
+                            StationRow(
+                                station = st,
+                                isFavorite = favIndex >= 0,
+                                isCurrent = st.id == player.stationId,
+                                isPlaying = st.id == player.stationId && player.isPlaying,
+                                reorder = reorder && tab == 0,
+                                canMoveUp = favIndex > 0,
+                                canMoveDown = favIndex in 0 until visibleFavIds.lastIndex,
+                                onClick = { vm.play(st) },
+                                onLongClick = { editing = st },
+                                onToggleFavorite = { vm.repo.toggleFavorite(st.id) },
+                                onMoveUp = { vm.repo.moveFavorite(st.id, -1) },
+                                onMoveDown = { vm.repo.moveFavorite(st.id, +1) },
+                            )
+                        }
                     }
                 }
             }
         }
+
+        if (wide) {
+            Row(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+            ) {
+                stationsPane(Modifier.weight(0.6f).fillMaxHeight(), true)
+                VerticalDivider()
+                Surface(
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.weight(0.4f).fillMaxHeight(),
+                ) {
+                    if (player.stationId == null) {
+                        CenterMessage("Pasirinkite stotį")
+                    } else {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val logo = minOf(maxWidth * 0.6f, maxHeight * 0.36f, 240.dp)
+                            PlayerContent(
+                                state = player,
+                                status = status,
+                                isFavorite = player.stationId in favIds,
+                                sleepEndsAt = sleepEndsAt,
+                                logoSize = logo,
+                                onPlayPause = vm::togglePlayPause,
+                                onNext = vm::next,
+                                onPrevious = vm::previous,
+                                onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
+                                onSleep = { showSleep = true },
+                                onEdit = { editing = byId[player.stationId] },
+                                onEqualizer = { showEq = true },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            stationsPane(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                false,
+            )
+        }
     }
 
-    if (showPlayer && player.stationId != null) {
+    if (showEq) {
+        EqualizerSheet(effects = vm.effects, onDismiss = { showEq = false })
+    }
+
+    if (!wide && showPlayer && player.stationId != null) {
         PlayerSheet(
             state = player,
             status = status,
@@ -288,6 +385,7 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
             onSleep = { showSleep = true },
             onEdit = { editing = byId[player.stationId] },
+            onEqualizer = { showEq = true },
         )
     }
 
@@ -433,12 +531,13 @@ private fun StationRow(
 }
 
 @Composable
-fun StationLogo(name: String, url: String?, size: Dp) {
+fun StationLogo(name: String, url: String?, size: Dp, modifier: Modifier = Modifier) {
     var loaded by remember(url) { mutableStateOf(false) }
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(size / 5))
+    val sized = if (size != Dp.Unspecified) Modifier.size(size) else Modifier
+    BoxWithConstraints(
+        modifier = modifier
+            .then(sized)
+            .clip(RoundedCornerShape(if (size != Dp.Unspecified) size / 5 else 16.dp))
             .background(colorFor(name)),
         contentAlignment = Alignment.Center,
     ) {
@@ -447,7 +546,7 @@ fun StationLogo(name: String, url: String?, size: Dp) {
                 initials(name),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = (size.value / 2.6f).sp,
+                fontSize = (maxWidth.value / 2.6f).sp,
             )
         }
         if (url != null) {
@@ -459,6 +558,81 @@ fun StationLogo(name: String, url: String?, size: Dp) {
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (loaded) Modifier.background(Color.White) else Modifier),
+            )
+        }
+    }
+}
+
+/** Plytelė plačiam ekranui – didelis logotipas, lengva paspausti ir automobilyje. */
+@Composable
+private fun StationTile(
+    station: Station,
+    isFavorite: Boolean,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        shape = shape,
+        color = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .padding(6.dp)
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box {
+                StationLogo(
+                    station.name, station.logoUrl, Dp.Unspecified,
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                )
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(36.dp)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+                ) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        if (isFavorite) "Pašalinti iš mėgstamų" else "Į mėgstamas",
+                        tint = if (isFavorite) Color(0xFFFDB913) else Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                if (isPlaying) {
+                    Icon(
+                        Icons.Filled.GraphicEq, "Groja",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            .padding(4.dp)
+                            .size(18.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                station.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                station.genre,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -558,78 +732,123 @@ private fun PlayerSheet(
     onToggleFavorite: () -> Unit,
     onSleep: () -> Unit,
     onEdit: () -> Unit,
+    onEqualizer: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val remaining = rememberRemaining(sleepEndsAt)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
+        PlayerContent(
+            state = state,
+            status = status,
+            isFavorite = isFavorite,
+            sleepEndsAt = sleepEndsAt,
+            logoSize = 180.dp,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onToggleFavorite = onToggleFavorite,
+            onSleep = onSleep,
+            onEdit = onEdit,
+            onEqualizer = onEqualizer,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        )
+    }
+}
+
+/** Grotuvo turinys – naudojamas apatiniame lange (telefonas vertikaliai) ir dešiniame skydelyje (platus ekranas). */
+@Composable
+private fun PlayerContent(
+    state: PlayerUiState,
+    status: String?,
+    isFavorite: Boolean,
+    sleepEndsAt: Long?,
+    logoSize: Dp,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSleep: () -> Unit,
+    onEdit: () -> Unit,
+    onEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val remaining = rememberRemaining(sleepEndsAt)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        StationLogo(state.stationName.orEmpty(), state.logoUrl, logoSize)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            state.stationName.orEmpty(),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            subtitle(state, status),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (status != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.basicMarquee(),
+        )
+        Spacer(Modifier.height(24.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            StationLogo(state.stationName.orEmpty(), state.logoUrl, 180.dp)
-            Spacer(Modifier.height(20.dp))
-            Text(
-                state.stationName.orEmpty(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                subtitle(state, status),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (status != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
-            Spacer(Modifier.height(28.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipPrevious, "Ankstesnė mėgstama", Modifier.size(36.dp))
+            IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipPrevious, "Ankstesnė mėgstama", Modifier.size(36.dp))
+            }
+            Box(contentAlignment = Alignment.Center) {
+                FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(84.dp)) {
+                    Icon(
+                        if (state.playWhenReady) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        if (state.playWhenReady) "Pauzė" else "Groti",
+                        Modifier.size(44.dp),
+                    )
                 }
-                Box(contentAlignment = Alignment.Center) {
-                    FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(84.dp)) {
-                        Icon(
-                            if (state.playWhenReady) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            if (state.playWhenReady) "Pauzė" else "Groti",
-                            Modifier.size(44.dp),
-                        )
-                    }
-                    if (state.isBuffering && state.playWhenReady) {
-                        CircularProgressIndicator(Modifier.size(92.dp), strokeWidth = 3.dp)
-                    }
-                }
-                IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipNext, "Kita mėgstama", Modifier.size(36.dp))
+                if (state.isBuffering && state.playWhenReady) {
+                    CircularProgressIndicator(Modifier.size(92.dp), strokeWidth = 3.dp)
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                SheetAction(
-                    icon = { Icon(if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, null,
-                        tint = if (isFavorite) Color(0xFFFDB913) else MaterialTheme.colorScheme.onSurfaceVariant) },
-                    label = if (isFavorite) "Mėgstama" else "Į mėgstamas",
-                    onClick = onToggleFavorite,
-                )
-                SheetAction(
-                    icon = { Icon(Icons.Filled.Bedtime, null) },
-                    label = remaining?.let { formatRemaining(it) } ?: "Laikmatis",
-                    onClick = onSleep,
-                )
-                SheetAction(
-                    icon = { Icon(Icons.Filled.Edit, null) },
-                    label = "Adresas",
-                    onClick = onEdit,
-                )
+            IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipNext, "Kita mėgstama", Modifier.size(36.dp))
             }
-            Spacer(Modifier.height(16.dp))
         }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+            SheetAction(
+                icon = {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, null,
+                        tint = if (isFavorite) Color(0xFFFDB913) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                label = if (isFavorite) "Mėgstama" else "Į mėgstamas",
+                onClick = onToggleFavorite,
+            )
+            SheetAction(
+                icon = { Icon(Icons.Filled.Equalizer, null) },
+                label = "Garsas",
+                onClick = onEqualizer,
+            )
+            SheetAction(
+                icon = { Icon(Icons.Filled.Bedtime, null) },
+                label = remaining?.let { formatRemaining(it) } ?: "Laikmatis",
+                onClick = onSleep,
+            )
+            SheetAction(
+                icon = { Icon(Icons.Filled.Edit, null) },
+                label = "Adresas",
+                onClick = onEdit,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -829,6 +1048,100 @@ private fun HiddenStationsDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Uždaryti") } },
     )
 }
+
+@Composable
+private fun EqualizerSheet(effects: AudioEffects, onDismiss: () -> Unit) {
+    val settings by effects.settings.collectAsStateWithLifecycle()
+    val info by effects.info.collectAsStateWithLifecycle()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ekvalaizeris", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Switch(checked = settings.enabled, onCheckedChange = { effects.setEnabled(it) })
+            }
+            val inf = info
+            if (inf == null) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Paleiskite bet kurią stotį – tada bus galima reguliuoti garsą.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(24.dp))
+            } else {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = settings.preset == -1,
+                        onClick = {},
+                        label = { Text("Mano") },
+                    )
+                    inf.presets.forEachIndexed { i, name ->
+                        FilterChip(
+                            selected = settings.preset == i,
+                            onClick = { effects.selectPreset(i) },
+                            label = { Text(name) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                inf.bandsHz.forEachIndexed { i, hz ->
+                    val level = settings.levelsMb.getOrElse(i) { 0 }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatHz(hz), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(64.dp))
+                        Slider(
+                            value = level.toFloat(),
+                            onValueChange = { effects.setBandLevel(i, it.roundToInt()) },
+                            valueRange = inf.minMb.toFloat()..inf.maxMb.toFloat(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "%+d dB".format(level / 100),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(56.dp),
+                        )
+                    }
+                }
+                if (inf.bassSupported) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Žemųjų dažnių stiprinimas", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Slider(
+                            value = settings.bass.toFloat(),
+                            onValueChange = { effects.setBass(it.roundToInt()) },
+                            valueRange = 0f..1000f,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "${settings.bass / 10} %",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(56.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { effects.reset() }) { Text("Atstatyti į plokščią") }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+private fun formatHz(hz: Int): String =
+    if (hz >= 1000) "%.1f kHz".format(hz / 1000f).replace(".0 ", " ").replace(",0 ", " ") else "$hz Hz"
 
 // ---------------------------------------------------------------------
 // Pagalbinės funkcijos

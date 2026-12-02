@@ -71,6 +71,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var exo: ExoPlayer
     private lateinit var player: RadioPlayer
     private lateinit var repo: StationRepository
+    private lateinit var effects: AudioEffects
     private lateinit var connectivity: ConnectivityManager
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -116,6 +117,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
         exo.repeatMode = Player.REPEAT_MODE_ALL
         exo.addListener(playerListener)
+        effects = (application as RadioApp).effects
+        effects.attach(exo.audioSessionId)
         player = RadioPlayer(exo)
 
         val openApp = PendingIntent.getActivity(
@@ -151,6 +154,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         scope.cancel()
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        effects.release()
         mediaSession?.run {
             player.release()
             release()
@@ -217,6 +221,10 @@ class PlaybackService : MediaLibraryService() {
             PlaybackStatus.set(null)
             mediaItem?.mediaId?.let { repo.setLastStation(it) }
             if (mediaItem?.mediaMetadata?.artist != null) updateSong(null)
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            effects.attach(audioSessionId)
         }
 
         override fun onMetadata(metadata: Metadata) {

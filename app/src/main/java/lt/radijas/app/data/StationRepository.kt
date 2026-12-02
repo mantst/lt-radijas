@@ -26,6 +26,10 @@ class StationRepository(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val refreshMutex = Mutex()
 
+    /** Programėlėje įdėti logotipai (assets/logos/<id>.png) – veikia ir be interneto. */
+    private val assetLogos: Set<String> =
+        runCatching { context.assets.list("logos")?.toSet() }.getOrNull().orEmpty()
+
     private val _favorites = MutableStateFlow(loadFavorites())
     val favorites: StateFlow<List<String>> = _favorites
 
@@ -103,7 +107,8 @@ class StationRepository(context: Context) {
                 addAll(d.urls)
                 m?.urls?.filter { u -> d.blockUrls.none { u.contains(it, ignoreCase = true) } }?.let { addAll(it) }
             }.distinct()
-            Station(d.id, d.name, d.genre, d.city, m?.logo, urls)
+            val logo = if ("${d.id}.png" in assetLogos) "$ASSET_LOGO_PREFIX${d.id}.png" else m?.logo
+            Station(d.id, d.name, d.genre, d.city, logo, urls)
         }
         val mine = custom.map { c ->
             val urls = listOfNotNull(overrides[c.id], c.url).distinct()
@@ -258,6 +263,7 @@ class StationRepository(context: Context) {
         const val KEY_RB_TIME = "rb_time"
         const val KEY_LAST = "last_station"
         const val KEY_HIDDEN = "hidden"
+        const val ASSET_LOGO_PREFIX = "file:///android_asset/logos/"
         const val RB_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000
     }
 }

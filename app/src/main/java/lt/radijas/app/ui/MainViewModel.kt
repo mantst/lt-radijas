@@ -37,6 +37,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val refreshing = repo.refreshing
     val status = PlaybackStatus.message
     val sleepEndsAt = SleepTimer.endsAt
+    val effects = (app as RadioApp).effects
 
     private val _player = MutableStateFlow(PlayerUiState())
     val player: StateFlow<PlayerUiState> = _player
