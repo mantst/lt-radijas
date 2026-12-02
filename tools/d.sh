@@ -1,23 +1,25 @@
 #!/bin/bash
 UA="LietuviskasRadijas/1.0 (Android)"
-probe() {
-  u="$1"; echo "=== $u"
-  curl -sS -m 12 -A "$UA" -H "Icy-MetaData: 1" -L -o /tmp/s.bin -D /tmp/h.txt --max-filesize 400000 -r 0- "$u" 2>&1 | head -2
-  grep -iE "^HTTP|content-type|icy-name|location|icy-br|server" /tmp/h.txt | tr -d '\r' | sed 's/^/   /'
-  ls -la /tmp/s.bin 2>/dev/null | awk '{print "   bytes="$5}'
-  ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bit_rate -of compact /tmp/s.bin 2>&1 | head -2 | sed 's/^/   ffprobe: /'
-  h=$(echo "$u" | sed -E 's#https?://([^/:]+).*#\1#'); if [[ "$u" == https* ]]; then
-    echo | timeout 8 openssl s_client -connect $h:443 -servername $h 2>/dev/null | grep -E "Verify return code|depth|s:|i:" | head -6 | sed 's/^/   tls: /'; fi
-  rm -f /tmp/s.bin /tmp/h.txt
-}
-for u in https://stream2.zipfm.lt/zipfm128.mp3 https://stream1.zipfm.lt/zipfm128.mp3 http://stream2.zipfm.lt/zipfm128.mp3 https://stream2.rc.lt/rc128.mp3 https://stream1.rc.lt/rc128.mp3 http://stream2.rc.lt/rc128.mp3 http://saule-mp3.vinlita.lt:8008/stream; do probe $u; done
-echo; echo "### RB entries"
-curl -s -A "$UA" "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/LT?limit=2000" | python3 -c "
+probe() { u="$1"; printf "%s -> " "$u"; curl -sS -m 8 -A "$UA" -H "Icy-MetaData: 1" -L -o /dev/null -D /tmp/h.txt --max-filesize 100000 "$u" 2>&1 | head -1 | tr -d '\n'; grep -iE "^HTTP|content-type|icy-name" /tmp/h.txt 2>/dev/null | tr -d '\r' | tr '\n' ' '; echo; rm -f /tmp/h.txt; }
+echo "### RB byname"
+for q in saul saules "saulės"; do
+  curl -s -A "$UA" "https://de1.api.radio-browser.info/json/stations/byname/$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")?limit=50" | python3 -c "
 import json,sys
-for s in json.load(sys.stdin):
-    n=s['name'].lower()
-    if any(k in n for k in ['zip','radiocentr','rc ','saul']): print(repr(s['name']), s['lastcheckok'], s['codec'], s['url_resolved'] or s['url'])"
-echo; echo "### zipfm.lt / rc.lt players"
-for site in https://www.zipfm.lt/ https://www.rc.lt/ https://www.rc.lt/klausyk https://www.zipfm.lt/klausyk https://www.saulesradijas.lt/ http://www.saulesradijas.lt/ ; do
-  echo "--- $site"; curl -sSL -m 12 -A "Mozilla/5.0" "$site" | grep -oE "https?://[^\"' <>]+(\.mp3|\.aac|\.m3u8|/stream|:[0-9]{4}/[^\"' <>]*)" | sort -u | head -12
+for s in json.load(sys.stdin): print(repr(s['name']), s['countrycode'], s['lastcheckok'], s['codec'], s['bitrate'], s['url_resolved'] or s['url'], s['homepage'])"
+done | sort -u > /tmp/rb.txt; cat /tmp/rb.txt
+echo "### probe RB urls"
+grep -oE "https?://[^ ]+" /tmp/rb.txt | grep -v "saulesradijas.lt/\?$" | sort -u | while read u; do probe "$u"; done
+echo "### TuneIn"
+curl -s "https://opml.radiotime.com/Search.ashx?render=json&query=Saules%20Radijas" | python3 -c "
+import json,sys
+for it in json.load(sys.stdin).get('body',[]):
+    if it.get('item')=='station': print(it.get('guide_id'), it.get('text'))" | while read id rest; do
+  echo "$id $rest"; curl -s "https://opml.radiotime.com/Tune.ashx?render=json&id=$id" | python3 -c "
+import json,sys
+for b in json.load(sys.stdin).get('body',[]): print('  ', b.get('url'))" | while read u; do probe "$u"; done
 done
+echo "### vinlita ports"
+getent hosts saule-mp3.vinlita.lt
+for p in 80 443 8000 8008 8010 8080; do timeout 4 bash -c "</dev/tcp/saule-mp3.vinlita.lt/$p" 2>/dev/null && echo "port $p OPEN" || echo "port $p closed"; done
+echo "### site"
+curl -sSL -m 12 -A "Mozilla/5.0" -o /tmp/site.html -w "%{http_code} %{url_effective}\n" https://www.saulesradijas.lt/; wc -c /tmp/site.html; grep -oiE "(https?:)?//[^\"' <>]+(stream|\.mp3|\.aac|\.m3u8|:80[0-9]{2})[^\"' <>]*" /tmp/site.html | sort -u | head
