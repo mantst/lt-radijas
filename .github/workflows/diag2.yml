@@ -1,0 +1,10 @@
+name: Diag2
+on:
+  push:
+    branches: [ diag2 ]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: (which ffprobe || sudo apt-get install -y -qq ffmpeg >/dev/null) && bash tools/d.sh
