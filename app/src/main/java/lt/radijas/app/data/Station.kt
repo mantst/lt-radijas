@@ -95,15 +95,18 @@ object BuiltInStations {
         ),
         StationDef(
             "radiocentras", "Radiocentras", "Pop", "Vilnius",
-            urls = listOf("https://stream2.rc.lt/rc128.mp3"),
+            // stream2.rc.lt HTTPS sertifikatas pasibaigęs – naudojamas stream1 arba http
+            urls = listOf("https://stream1.rc.lt/rc128.mp3", "http://stream2.rc.lt/rc128.mp3", "http://stream1.rc.lt/rc128.mp3"),
             aliases = listOf("Radiocentras"),
             // Vienas katalogo įrašas „Radiocentras“ iš tikrųjų yra Rock FM
-            blockUrls = listOf("rockfm"),
+            blockUrls = listOf("rockfm", "https://stream2.rc.lt"),
         ),
         StationDef(
             "zip_fm", "ZIP FM", "Pop, šokių", "Vilnius",
-            urls = listOf("https://stream2.zipfm.lt/zipfm128.mp3", "https://stream1.zipfm.lt/zipfm128.mp3"),
+            // stream2.zipfm.lt HTTPS sertifikatas pasibaigęs – naudojamas stream1 arba http
+            urls = listOf("https://stream1.zipfm.lt/zipfm128.mp3", "http://stream2.zipfm.lt/zipfm128.mp3", "http://stream1.zipfm.lt/zipfm128.mp3"),
             aliases = listOf("ZIP FM", "ZipFM"),
+            blockUrls = listOf("https://stream2.zipfm.lt"),
         ),
         StationDef(
             "relax_fm", "Relax FM", "Atpalaiduojanti", "Vilnius",
@@ -158,8 +161,9 @@ object BuiltInStations {
         StationDef(
             "saules", "Saulės radijas", "Pop, hitai", "Šiauliai",
             urls = listOf(
-                "http://saule-mp3.vinlita.lt:8008/stream",
+                // Tą patį adresą naudoja onlineradiobox; iš užsienio serverių jis nepasiekiamas
                 "http://saule-mp3.vinlita.lt:8008/stream.mp3",
+                "http://saule-mp3.vinlita.lt:8008/stream",
             ),
             aliases = listOf("Saulės radijas", "Saules Radijas LT", "Saulės Radijas FM"),
         ),

@@ -79,6 +79,9 @@ class PlaybackService : MediaLibraryService() {
     private var watchdogJob: Job? = null
     private var retryAttempt = 0
     private var failuresOnUrl = 0
+    /** Ar dabartinis adresas jau buvo pagrojęs (jei ne – klaida greičiausiai dėl adreso, keičiam iš karto). */
+    private var playedOnUrl = false
+    private var allUrlsFailed = false
     private val urlIndex = mutableMapOf<String, Int>()
     private var lastForcedRefresh = 0L
 
@@ -179,13 +182,15 @@ class PlaybackService : MediaLibraryService() {
             }
             // Jei interneto nėra, adresas nekaltas – tiesiog laukiam ryšio
             if (isOnline()) failuresOnUrl++
-            scheduleRetry(immediate = false)
+            scheduleRetry(immediate = !playedOnUrl && !allUrlsFailed)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 retryAttempt = 0
                 failuresOnUrl = 0
+                playedOnUrl = true
+                allUrlsFailed = false
                 retryJob?.cancel()
                 PlaybackStatus.set(null)
             }
@@ -217,6 +222,8 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retryAttempt = 0
             failuresOnUrl = 0
+            playedOnUrl = false
+            allUrlsFailed = false
             retryJob?.cancel()
             PlaybackStatus.set(null)
             mediaItem?.mediaId?.let { repo.setLastStation(it) }
@@ -259,7 +266,11 @@ class PlaybackService : MediaLibraryService() {
         }
         val delayMs = if (immediate) 500L else BACKOFF_MS[min(retryAttempt, BACKOFF_MS.lastIndex)]
         retryAttempt++
-        PlaybackStatus.set("Ryšys nutrūko – jungiamasi iš naujo ($retryAttempt)…")
+        PlaybackStatus.set(
+            if (allUrlsFailed) "Stotis šiuo metu nepasiekiama – bandoma toliau…"
+            else if (!playedOnUrl) "Jungiamasi…"
+            else "Ryšys nutrūko – jungiamasi iš naujo ($retryAttempt)…"
+        )
         retryJob = scope.launch {
             delay(delayMs)
             reconnect()
@@ -272,7 +283,8 @@ class PlaybackService : MediaLibraryService() {
             PlaybackStatus.set("Nėra interneto ryšio – laukiama…")
             return
         }
-        if (failuresOnUrl >= FAILURES_BEFORE_SWITCH) {
+        val threshold = if (playedOnUrl) FAILURES_BEFORE_SWITCH else 1
+        if (failuresOnUrl >= threshold) {
             failuresOnUrl = 0
             switchToNextUrl()
         }
@@ -289,6 +301,7 @@ class PlaybackService : MediaLibraryService() {
         var urls = repo.stationById(stationId)?.urls ?: return
         var next = (urlIndex[stationId] ?: 0) + 1
         if (next >= urls.size) {
+            allUrlsFailed = true
             if (maybeForceRefresh()) {
                 urls = repo.stationById(stationId)?.urls ?: urls
             }
@@ -296,6 +309,7 @@ class PlaybackService : MediaLibraryService() {
         }
         if (urls.isEmpty()) return
         urlIndex[stationId] = next
+        playedOnUrl = false
         val uri = PlaylistResolver.resolve(urls[next])
         if (uri != item.localConfiguration?.uri?.toString()) {
             // Svarbu: per laukimą vartotojas galėjo perjungti stotį

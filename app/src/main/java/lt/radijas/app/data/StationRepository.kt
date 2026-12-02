@@ -106,15 +106,26 @@ class StationRepository(context: Context) {
                 overrides[d.id]?.let { add(it) }
                 addAll(d.urls)
                 m?.urls?.filter { u -> d.blockUrls.none { u.contains(it, ignoreCase = true) } }?.let { addAll(it) }
-            }.distinct()
+            }.withHttpFallback()
             val logo = if ("${d.id}.png" in assetLogos) "$ASSET_LOGO_PREFIX${d.id}.png" else m?.logo
             Station(d.id, d.name, d.genre, d.city, logo, urls)
         }
         val mine = custom.map { c ->
-            val urls = listOfNotNull(overrides[c.id], c.url).distinct()
+            val urls = listOfNotNull(overrides[c.id], c.url).withHttpFallback()
             Station(c.id, c.name, "Mano stotis", "", null, urls, isCustom = true)
         }
         return (builtIn + mine).sortedBy { it.name.lowercase() }
+    }
+
+    /**
+     * Jei HTTPS neveikia (pvz. pasibaigęs serverio sertifikatas), paskutiniais bandomi
+     * tie patys adresai per paprastą HTTP.
+     */
+    private fun List<String>.withHttpFallback(): List<String> {
+        val base = distinct()
+        val http = base.filter { it.startsWith("https://", ignoreCase = true) }
+            .map { "http://" + it.substring(8) }
+        return (base + http).distinct()
     }
 
     // ---------- Mėgstamos ----------
