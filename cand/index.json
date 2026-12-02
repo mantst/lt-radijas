@@ -1,0 +1,621 @@
+{
+ "lrt_radijas": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/7/29917.v14.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/lrt_radijas__0.png"
+  }
+ ],
+ "lrt_klasika": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/lrt_klasika__0.png"
+  }
+ ],
+ "lrt_opus": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/29912.v23.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/lrt_opus__0.png"
+  }
+ ],
+ "m1": [
+  {
+   "src": "site-icon",
+   "url": "https://m1play.15min.lt/favicon.ico?favicon.2luq-k68u0s5v.ico?dpl=a0657be7495ec141b453ddd79989cf9b957f81bb",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/m1__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-M1-371x219@2x.png?v=1790343048",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/m1__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/m1__2.png"
+  }
+ ],
+ "m1_plius": [
+  {
+   "src": "site-icon",
+   "url": "https://m1play.15min.lt/favicon.ico?favicon.2luq-k68u0s5v.ico?dpl=a0657be7495ec141b453ddd79989cf9b957f81bb",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/m1_plius__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-M1-371x219@2x.png?v=1790343048",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/m1_plius__1.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-M1Plius-371x219@2x.png?v=1790343060",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/m1_plius__2.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/m1_plius__3.png"
+  }
+ ],
+ "m1_dance": [
+  {
+   "src": "site-icon",
+   "url": "https://m1play.15min.lt/favicon.ico?favicon.2luq-k68u0s5v.ico?dpl=a0657be7495ec141b453ddd79989cf9b957f81bb",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/m1_dance__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-M1-371x219@2x.png?v=1790343048",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/m1_dance__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/m1_dance__2.png"
+  }
+ ],
+ "lietus": [
+  {
+   "src": "site-icon",
+   "url": "https://m1play.15min.lt/favicon.ico?favicon.2luq-k68u0s5v.ico?dpl=a0657be7495ec141b453ddd79989cf9b957f81bb",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/lietus__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-Lietus-371x219@2x.png?v=1790343018",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/lietus__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/0/29960.v4.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/lietus__2.png"
+  }
+ ],
+ "laluna": [
+  {
+   "src": "site-icon",
+   "url": "https://m1play.15min.lt/favicon.ico?favicon.2luq-k68u0s5v.ico?dpl=a0657be7495ec141b453ddd79989cf9b957f81bb",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/laluna__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://m1-media.b-cdn.net/content/uploads/2026/09/Stations-Laluna-371x219@2x.png?v=1790343006",
+   "w": 742,
+   "h": 438,
+   "file": "out/cand/laluna__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/5/30135.v2.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/laluna__2.png"
+  }
+ ],
+ "power_hit": [
+  {
+   "src": "img-logo",
+   "url": "https://www.powerhitradio.lt/pimg/Site/desktop_play.png",
+   "w": 395,
+   "h": 114,
+   "file": "out/cand/power_hit__0.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://www.powerhitradio.lt/pimg/Site/desktop_store.png",
+   "w": 395,
+   "h": 114,
+   "file": "out/cand/power_hit__1.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://powerhitradio.tv3.lt/pimg/Site/desktop_play.png",
+   "w": 395,
+   "h": 114,
+   "file": "out/cand/power_hit__2.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://powerhitradio.tv3.lt/pimg/Site/desktop_store.png",
+   "w": 395,
+   "h": 114,
+   "file": "out/cand/power_hit__3.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/29972.v11.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/power_hit__4.png"
+  }
+ ],
+ "radiocentras": [
+  {
+   "src": "site-icon",
+   "url": "https://rc.lt/media/site-icons/rc/favicon.png?v=147c99367ff18418087796cb",
+   "w": 512,
+   "h": 512,
+   "file": "out/cand/radiocentras__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://rc.lt/media/seo/rc/rc-share-baef3e6771e95a107a62efdd.jpg",
+   "w": 1200,
+   "h": 630,
+   "file": "out/cand/radiocentras__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/radiocentras__2.png"
+  }
+ ],
+ "zip_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://zipfm.lt/media/site-icons/zipfm/favicon-48.png?v=1789027017",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/zip_fm__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://zipfm.lt/assets/images/about/zipfm-daugiau-muzikos.webp",
+   "w": 585,
+   "h": 548,
+   "file": "out/cand/zip_fm__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/zip_fm__2.png"
+  }
+ ],
+ "relax_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://relaxfm.lt/wp-content/uploads/2026/06/cropped-favicon-relax-fm-192x192.webp",
+   "w": 192,
+   "h": 192,
+   "file": "out/cand/relax_fm__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://relaxfm.lt/wp-content/uploads/2026/06/cropped-favicon-relax-fm-180x180.webp",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/relax_fm__1.png"
+  },
+  {
+   "src": "og",
+   "url": "https://relaxfm.lt/wp-content/uploads/2026/07/RELAX-FM-OGIMAGE-2026.png",
+   "w": 1731,
+   "h": 909,
+   "file": "out/cand/relax_fm__2.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://relaxfm.lt/wp-content/uploads/2026/07/1280x720_Radija-3.webp",
+   "w": 1280,
+   "h": 720,
+   "file": "out/cand/relax_fm__3.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://relaxfm.lt/wp-content/uploads/2026/06/RelaxFM_logo_1200x728-aaac6ed0f956452d9b1a42108fbaa8b1-1024x621.webp",
+   "w": 1024,
+   "h": 621,
+   "file": "out/cand/relax_fm__4.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://relaxfm.lt/wp-content/uploads/2019/02/relax-kvadratas.jpg",
+   "w": 500,
+   "h": 500,
+   "file": "out/cand/relax_fm__5.png"
+  }
+ ],
+ "gold_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://goldfm.lt/wp-content/uploads/2020/12/cropped-1-1-01-1-192x192.png",
+   "w": 192,
+   "h": 192,
+   "file": "out/cand/gold_fm__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://goldfm.lt/wp-content/uploads/2020/12/cropped-1-1-01-1-180x180.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/gold_fm__1.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://goldfm.lt/wp-content/uploads/2020/12/Gold_pilnas-300x136.png",
+   "w": 300,
+   "h": 136,
+   "file": "out/cand/gold_fm__2.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/gold_fm__3.png"
+  }
+ ],
+ "kelyje": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/kelyje__0.png"
+  }
+ ],
+ "european_hit": [
+  {
+   "src": "site-icon",
+   "url": "https://europeanhitradio.lt/favicon.ico?v=2",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/european_hit__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://europeanhitradio.lt/icons/apple-touch-icon.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/european_hit__1.png"
+  },
+  {
+   "src": "og",
+   "url": "https://europeanhitradio.lt/og/ehr.jpg",
+   "w": 1200,
+   "h": 630,
+   "file": "out/cand/european_hit__2.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://europeanhitradio.lt/figma/ehr-logo-official-white.png",
+   "w": 300,
+   "h": 95,
+   "file": "out/cand/european_hit__3.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/european_hit__4.png"
+  }
+ ],
+ "easy_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://www.easyfm.lt/assets/favicon-I5oIiz4M.png",
+   "w": 132,
+   "h": 133,
+   "file": "out/cand/easy_fm__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.easyfm.lt/assets/favicon_w-VahvIWFJ.png",
+   "w": 132,
+   "h": 133,
+   "file": "out/cand/easy_fm__1.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.easyfm.lt/apple-touch-icon.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/easy_fm__2.png"
+  },
+  {
+   "src": "og",
+   "url": "https://easyfm.lt/assets/social_cover.png",
+   "w": 1280,
+   "h": 720,
+   "file": "out/cand/easy_fm__3.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/easy_fm__4.png"
+  }
+ ],
+ "classic_rock": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/classic_rock__0.png"
+  }
+ ],
+ "ziniu": [
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-57x57.png",
+   "w": 57,
+   "h": 57,
+   "file": "out/cand/ziniu__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-114x114.png",
+   "w": 114,
+   "h": 114,
+   "file": "out/cand/ziniu__1.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-72x72.png",
+   "w": 72,
+   "h": 72,
+   "file": "out/cand/ziniu__2.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-144x144.png",
+   "w": 144,
+   "h": 144,
+   "file": "out/cand/ziniu__3.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-60x60.png",
+   "w": 60,
+   "h": 60,
+   "file": "out/cand/ziniu__4.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.ziniuradijas.lt/favicon/apple-touch-icon-120x120.png",
+   "w": 120,
+   "h": 120,
+   "file": "out/cand/ziniu__5.png"
+  }
+ ],
+ "extra_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://radio3.tv3.lt/apple-icon-180x180.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/extra_fm__0.png"
+  },
+  {
+   "src": "og",
+   "url": "https://radio3.tv3.lt/og_image.png",
+   "w": 1200,
+   "h": 630,
+   "file": "out/cand/extra_fm__1.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://radio3.tv3.lt/PWR-Power-Hit-Radio-Logo-pozityvas-RGB.png",
+   "w": 796,
+   "h": 536,
+   "file": "out/cand/extra_fm__2.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://radio3.tv3.lt/logo-GOLD.png",
+   "w": 199,
+   "h": 134,
+   "file": "out/cand/extra_fm__3.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/extra_fm__4.png"
+  }
+ ],
+ "geras_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://www.gerasfm.lt/wp-content/uploads/2018/07/cropped-gerasfm-192x192.png",
+   "w": 192,
+   "h": 192,
+   "file": "out/cand/geras_fm__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://www.gerasfm.lt/wp-content/uploads/2018/07/cropped-gerasfm-180x180.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/geras_fm__1.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://www.gerasfm.lt/wp-content/uploads/2018/07/gerasfm.png",
+   "w": 400,
+   "h": 327,
+   "file": "out/cand/geras_fm__2.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/geras_fm__3.png"
+  }
+ ],
+ "saules": [
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/4/30144.v2.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/saules__0.png"
+  }
+ ],
+ "jazz_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://jazzfm.lt/wp-content/uploads/2026/02/cropped-JazzFM-galutinis-512x512-1-192x192.png",
+   "w": 192,
+   "h": 192,
+   "file": "out/cand/jazz_fm__0.png"
+  },
+  {
+   "src": "site-icon",
+   "url": "https://jazzfm.lt/wp-content/uploads/2026/02/cropped-JazzFM-galutinis-512x512-1-180x180.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/jazz_fm__1.png"
+  },
+  {
+   "src": "og",
+   "url": "https://jazzfm.lt/wp-content/themes/jazz-fm/assets/img/jazzfm-og.jpg",
+   "w": 1200,
+   "h": 630,
+   "file": "out/cand/jazz_fm__2.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/jazz_fm__3.png"
+  }
+ ],
+ "pukas": [
+  {
+   "src": "og",
+   "url": "https://pukas.lt/wp-content/uploads/2026/01/Renovacijos-ekspertai.png",
+   "w": 1080,
+   "h": 300,
+   "file": "out/cand/pukas__0.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/pukas__1.png"
+  }
+ ],
+ "pukas2": [
+  {
+   "src": "og",
+   "url": "https://pukas.lt/wp-content/uploads/2026/01/Renovacijos-ekspertai.png",
+   "w": 1080,
+   "h": 300,
+   "file": "out/cand/pukas2__0.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/5/30005.v6.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/pukas2__1.png"
+  }
+ ],
+ "start_fm": [
+  {
+   "src": "site-icon",
+   "url": "https://startfm.lt/apple-touch-icon.png",
+   "w": 180,
+   "h": 180,
+   "file": "out/cand/start_fm__0.png"
+  },
+  {
+   "src": "img-logo",
+   "url": "https://startfm.lt/startfm_logo.png",
+   "w": 1034,
+   "h": 912,
+   "file": "out/cand/start_fm__1.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/start_fm__2.png"
+  }
+ ],
+ "marijos": [
+  {
+   "src": "site-icon",
+   "url": "https://www.marijosradijas.lt/images/favicon.ico",
+   "w": 48,
+   "h": 48,
+   "file": "out/cand/marijos__0.png"
+  },
+  {
+   "src": "orb",
+   "url": "https://cdn.onlineradiobox.com/img/l/2/6222.v20.png",
+   "w": 160,
+   "h": 85,
+   "file": "out/cand/marijos__1.png"
+  }
+ ]
+}
