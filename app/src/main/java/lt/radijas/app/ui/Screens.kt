@@ -149,6 +149,8 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
     // Platus ekranas: telefonas horizontaliai, planšetė, automobilio multimedija
     val cfg = LocalConfiguration.current
     val wide = (cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) || cfg.screenWidthDp >= 840
+    // Telefonas horizontaliai: mažai aukščio – grotuvo skydelis kompaktiškas
+    val compactPanel = wide && cfg.screenHeightDp < 480
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -333,6 +335,24 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                 ) {
                     if (player.stationId == null) {
                         CenterMessage("Pasirinkite stotį")
+                    } else if (compactPanel) {
+                        CompactPlayerContent(
+                            state = player,
+                            status = status,
+                            isFavorite = player.stationId in favIds,
+                            sleepEndsAt = sleepEndsAt,
+                            onPlayPause = vm::togglePlayPause,
+                            onNext = vm::next,
+                            onPrevious = vm::previous,
+                            onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
+                            onSleep = { showSleep = true },
+                            onEdit = { editing = byId[player.stationId] },
+                            onEqualizer = { showEq = true },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     } else {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
                             val logo = minOf(maxWidth * 0.6f, maxHeight * 0.36f, 240.dp)
@@ -849,6 +869,96 @@ private fun PlayerContent(
             )
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** Telefonui horizontaliai: logotipas šalia pavadinimo, mažesni mygtukai – viskas telpa į ~300 dp aukščio. */
+@Composable
+private fun CompactPlayerContent(
+    state: PlayerUiState,
+    status: String?,
+    isFavorite: Boolean,
+    sleepEndsAt: Long?,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSleep: () -> Unit,
+    onEdit: () -> Unit,
+    onEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val remaining = rememberRemaining(sleepEndsAt)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            StationLogo(state.stationName.orEmpty(), state.logoUrl, 64.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    state.stationName.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle(state, status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (status != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.SkipPrevious, "Ankstesnė mėgstama", Modifier.size(30.dp))
+            }
+            Box(contentAlignment = Alignment.Center) {
+                FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(60.dp)) {
+                    Icon(
+                        if (state.playWhenReady) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        if (state.playWhenReady) "Pauzė" else "Groti",
+                        Modifier.size(32.dp),
+                    )
+                }
+                if (state.isBuffering && state.playWhenReady) {
+                    CircularProgressIndicator(Modifier.size(66.dp), strokeWidth = 3.dp)
+                }
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.SkipNext, "Kita mėgstama", Modifier.size(30.dp))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    if (isFavorite) "Pašalinti iš mėgstamų" else "Į mėgstamas",
+                    tint = if (isFavorite) Color(0xFFFDB913) else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onEqualizer) { Icon(Icons.Filled.Equalizer, "Ekvalaizeris") }
+            if (remaining != null) {
+                TextButton(onClick = onSleep) {
+                    Icon(Icons.Filled.Bedtime, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(formatRemaining(remaining), style = MaterialTheme.typography.labelMedium)
+                }
+            } else {
+                IconButton(onClick = onSleep) { Icon(Icons.Filled.Bedtime, "Miego laikmatis") }
+            }
+            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Stoties adresas") }
+        }
     }
 }
 

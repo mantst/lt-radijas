@@ -158,7 +158,7 @@ class StationRepository(context: Context) {
 
     private fun loadFavorites(): List<String> {
         val saved = prefs.getString(KEY_FAVORITES, null)
-            ?: return listOf("m1", "lietus", "laluna", "saules", "lrt_radijas") // pradinis rinkinys
+            ?: return listOf("m1", "lietus", "laluna", "zip_fm", "lrt_radijas") // pradinis rinkinys
         return saved.split(",").filter { it.isNotBlank() }
     }
 

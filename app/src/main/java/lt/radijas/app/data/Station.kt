@@ -159,15 +159,6 @@ object BuiltInStations {
             aliases = listOf("Geras FM"),
         ),
         StationDef(
-            "saules", "Saulės radijas", "Pop, hitai", "Šiauliai",
-            urls = listOf(
-                // Tą patį adresą naudoja onlineradiobox; iš užsienio serverių jis nepasiekiamas
-                "http://saule-mp3.vinlita.lt:8008/stream.mp3",
-                "http://saule-mp3.vinlita.lt:8008/stream",
-            ),
-            aliases = listOf("Saulės radijas", "Saules Radijas LT", "Saulės Radijas FM"),
-        ),
-        StationDef(
             "jazz_fm", "Jazz FM", "Džiazas", "Vilnius",
             urls = listOf("https://wowzaott1.penki.lt/jazzfm/jazzfm.stream/playlist.m3u8"),
             aliases = listOf("Jazz FM"),
