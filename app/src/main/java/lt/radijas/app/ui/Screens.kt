@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -346,7 +346,6 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                             onPrevious = vm::previous,
                             onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
                             onSleep = { showSleep = true },
-                            onEdit = { editing = byId[player.stationId] },
                             onEqualizer = { showEq = true },
                             modifier = Modifier
                                 .fillMaxSize()
@@ -367,7 +366,6 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
                                 onPrevious = vm::previous,
                                 onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
                                 onSleep = { showSleep = true },
-                                onEdit = { editing = byId[player.stationId] },
                                 onEqualizer = { showEq = true },
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -404,7 +402,6 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
             onPrevious = vm::previous,
             onToggleFavorite = { player.stationId?.let { vm.repo.toggleFavorite(it) } },
             onSleep = { showSleep = true },
-            onEdit = { editing = byId[player.stationId] },
             onEqualizer = { showEq = true },
         )
     }
@@ -429,10 +426,10 @@ fun RadioAppScreen(vm: MainViewModel, onOpenBatterySettings: () -> Unit) {
     }
 
     editing?.let { st ->
-        EditStationDialog(
+        StationOptionsDialog(
             station = st,
-            currentOverride = vm.repo.overrideFor(st.id),
-            onSave = { url -> vm.repo.setOverride(st.id, url); editing = null },
+            isFavorite = st.id in favIds,
+            onToggleFavorite = { vm.repo.toggleFavorite(st.id); editing = null },
             onDelete = if (st.isCustom) ({ vm.repo.deleteCustom(st.id); editing = null }) else null,
             onHide = {
                 vm.repo.setHidden(st.id, true)
@@ -751,7 +748,6 @@ private fun PlayerSheet(
     onPrevious: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSleep: () -> Unit,
-    onEdit: () -> Unit,
     onEqualizer: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -767,7 +763,6 @@ private fun PlayerSheet(
             onPrevious = onPrevious,
             onToggleFavorite = onToggleFavorite,
             onSleep = onSleep,
-            onEdit = onEdit,
             onEqualizer = onEqualizer,
             modifier = Modifier
                 .fillMaxWidth()
@@ -790,7 +785,6 @@ private fun PlayerContent(
     onPrevious: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSleep: () -> Unit,
-    onEdit: () -> Unit,
     onEqualizer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -854,18 +848,13 @@ private fun PlayerContent(
             )
             SheetAction(
                 icon = { Icon(Icons.Filled.Equalizer, null) },
-                label = "Garsas",
+                label = "Ekvalaizeris",
                 onClick = onEqualizer,
             )
             SheetAction(
                 icon = { Icon(Icons.Filled.Bedtime, null) },
                 label = remaining?.let { formatRemaining(it) } ?: "Laikmatis",
                 onClick = onSleep,
-            )
-            SheetAction(
-                icon = { Icon(Icons.Filled.Edit, null) },
-                label = "Adresas",
-                onClick = onEdit,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -884,7 +873,6 @@ private fun CompactPlayerContent(
     onPrevious: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSleep: () -> Unit,
-    onEdit: () -> Unit,
     onEqualizer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -957,7 +945,6 @@ private fun CompactPlayerContent(
             } else {
                 IconButton(onClick = onSleep) { Icon(Icons.Filled.Bedtime, "Miego laikmatis") }
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Stoties adresas") }
         }
     }
 }
@@ -969,11 +956,11 @@ private fun SheetAction(icon: @Composable () -> Unit, label: String, onClick: ()
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         icon()
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -1058,39 +1045,31 @@ private fun AddStationDialog(onAdd: (String, String) -> Unit, onDismiss: () -> U
     )
 }
 
+/** Ilgai palaikius stotį: mėgstama, slėpti, ištrinti (tik savoms stotims). */
 @Composable
-private fun EditStationDialog(
+private fun StationOptionsDialog(
     station: Station,
-    currentOverride: String?,
-    onSave: (String?) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onDelete: (() -> Unit)?,
     onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var url by remember(station.id) { mutableStateOf(currentOverride ?: station.urls.firstOrNull().orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { StationLogo(station.name, station.logoUrl, 56.dp) },
         title = { Text(station.name) },
         text = {
             Column {
-                Text(
-                    "Jei stotis negroja, įrašykite veikiantį srauto adresą. " +
-                        "Jis bus bandomas pirmas.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = url, onValueChange = { url = it },
-                    label = { Text("Srauto adresas") },
-                )
-                if (station.urls.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Atsarginių adresų: ${station.urls.size - 1}",
-                        style = MaterialTheme.typography.bodySmall,
+                TextButton(onClick = onToggleFavorite) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.StarBorder else Icons.Filled.Star, null,
+                        Modifier.size(18.dp),
+                        tint = Color(0xFFFDB913),
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isFavorite) "Pašalinti iš mėgstamų" else "Pridėti į mėgstamas")
                 }
-                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onHide) {
                     Icon(Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -1098,23 +1077,14 @@ private fun EditStationDialog(
                 }
                 if (onDelete != null) {
                     TextButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
                         Text("Ištrinti stotį", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(url.trim().takeIf { it.startsWith("http") }) },
-            ) { Text("Išsaugoti") }
-        },
-        dismissButton = {
-            if (currentOverride != null && !station.isCustom) {
-                TextButton(onClick = { onSave(null) }) { Text("Atkurti numatytą") }
-            } else {
-                TextButton(onClick = onDismiss) { Text("Atšaukti") }
-            }
-        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Uždaryti") } },
     )
 }
 

@@ -34,7 +34,9 @@ class StationRepository(context: Context) {
     val favorites: StateFlow<List<String>> = _favorites
 
     private val _custom = MutableStateFlow(loadCustom())
-    private val _overrides = MutableStateFlow(loadOverrides())
+    // Rankinis adresų keitimas pašalintas – seni pakeitimai išvalomi, kad netrukdytų
+    private val _overrides = MutableStateFlow<Map<String, String>>(emptyMap())
+        .also { prefs.edit().remove(KEY_OVERRIDES).apply() }
     private val _rb = MutableStateFlow(loadRb())
 
     private val _refreshing = MutableStateFlow(false)
