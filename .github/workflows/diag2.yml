@@ -7,4 +7,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: (which ffprobe || sudo apt-get install -y -qq ffmpeg >/dev/null) && bash tools/d.sh
+      - run: pip install -q static-ffmpeg && static_ffmpeg_paths >/dev/null && export PATH="$(python3 -c "import static_ffmpeg,os;from static_ffmpeg import run;print(os.path.dirname(run.get_or_fetch_platform_executables_else_raise()[1]))"):$PATH" && bash tools/d.sh
