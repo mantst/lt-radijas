@@ -1,6 +1,12 @@
 package lt.radijas.app.playback
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
+import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -147,6 +153,97 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
+
+    // ------------------------------------------------------------------
+    // Valdiklio komandos (be jokio lango)
+    // ------------------------------------------------------------------
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_WIDGET_PLAY -> {
+                startForegroundPlaceholder()
+                scope.launch { widgetPlay() }
+            }
+            ACTION_WIDGET_NEXT -> {
+                startForegroundPlaceholder()
+                scope.launch { widgetNext() }
+            }
+            ACTION_WIDGET_PAUSE -> player.pause()
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private suspend fun widgetPlay() {
+        if (exo.mediaItemCount > 0) {
+            player.play()
+        } else {
+            val id = repo.lastStationId() ?: repo.favoriteStations().firstOrNull()?.id
+            if (id != null) playStationDirect(id)
+        }
+        releasePlaceholderIfIdle()
+    }
+
+    private suspend fun widgetNext() {
+        if (exo.mediaItemCount > 1) {
+            player.seekToNext()
+            player.play()
+        } else {
+            val favs = repo.favoriteStations()
+            if (favs.isNotEmpty()) {
+                val last = favs.indexOfFirst { it.id == repo.lastStationId() }
+                playStationDirect(favs[(last + 1).mod(favs.size)].id)
+            }
+        }
+        releasePlaceholderIfIdle()
+    }
+
+    /** Paleidžia stotį tiesiai grotuve (adresai parenkami čia pat, be valdiklio). */
+    private suspend fun playStationDirect(stationId: String): Boolean {
+        val list = repo.playlistFor(stationId)
+        val items = resolveIds(list.map { it.id })
+        if (items.isEmpty()) return false
+        urlIndex.clear()
+        repo.setLastStation(stationId)
+        val index = items.indexOfFirst { it.mediaId == stationId }.coerceAtLeast(0)
+        player.setMediaItems(items, index, C.TIME_UNSET)
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        player.prepare()
+        player.play()
+        return true
+    }
+
+    /**
+     * Paleidus servisą iš valdiklio kaip „foreground“, Android reikalauja per kelias sekundes parodyti pranešimą.
+     * Laikinas pranešimas naudoja tą patį ID kaip Media3 grotuvo pranešimas, todėl pradėjus groti jį pakeičia.
+     */
+    private fun startForegroundPlaceholder() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(PLACEHOLDER_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(PLACEHOLDER_CHANNEL, "Grotuvas", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val notification = NotificationCompat.Builder(this, PLACEHOLDER_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText("Jungiamasi…")
+            .setSilent(true)
+            .build()
+        runCatching {
+            ServiceCompat.startForeground(
+                this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        }
+    }
+
+    /** Jei nepavyko pradėti groti – laikinas pranešimas nuimamas. */
+    private suspend fun releasePlaceholderIfIdle() {
+        delay(4_000)
+        if (!exo.playWhenReady) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+    }
 
     /** Nubraukus programėlę iš naujausių sąrašo radijas groja toliau; jei sustabdytas – servisas baigiamas. */
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -566,20 +663,28 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private companion object {
-        const val ROOT_ID = "root"
-        const val FAVORITES_ID = "favorites"
-        const val ALL_ID = "all"
-        const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
-        const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
-        const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
-        const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
-        const val CONTENT_STYLE_LIST = 1
-        const val CONTENT_STYLE_GRID = 2
-        const val LOADER_RETRIES = 6
-        const val FAILURES_BEFORE_SWITCH = 2
-        const val BUFFERING_TIMEOUT_MS = 25_000L
-        const val FADE_MS = 15_000L
-        val BACKOFF_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
+    companion object {
+        const val ACTION_WIDGET_PLAY = "lt.radijas.app.widget.PLAY"
+        const val ACTION_WIDGET_PAUSE = "lt.radijas.app.widget.PAUSE"
+        const val ACTION_WIDGET_NEXT = "lt.radijas.app.widget.NEXT"
+
+        fun widgetIntent(context: Context, action: String): Intent =
+            Intent(context, PlaybackService::class.java).setAction(action)
+
+        private const val PLACEHOLDER_CHANNEL = "player_start"
+        private const val ROOT_ID = "root"
+        private const val FAVORITES_ID = "favorites"
+        private const val ALL_ID = "all"
+        private const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
+        private const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
+        private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
+        private const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
+        private const val CONTENT_STYLE_LIST = 1
+        private const val CONTENT_STYLE_GRID = 2
+        private const val LOADER_RETRIES = 6
+        private const val FAILURES_BEFORE_SWITCH = 2
+        private const val BUFFERING_TIMEOUT_MS = 25_000L
+        private const val FADE_MS = 15_000L
+        private val BACKOFF_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
     }
 }

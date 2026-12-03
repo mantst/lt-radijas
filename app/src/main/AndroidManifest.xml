@@ -54,14 +54,6 @@
                 android:resource="@xml/radio_widget_info" />
         </receiver>
 
-        <activity
-            android:name=".widget.WidgetActionActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleInstance"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Radijas.Transparent" />
 
         <!-- Android Auto -->
         <meta-data
