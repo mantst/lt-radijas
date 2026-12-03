@@ -1,0 +1,10 @@
+name: Diag3
+on:
+  push:
+    branches: [ diag3 ]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/r.sh
