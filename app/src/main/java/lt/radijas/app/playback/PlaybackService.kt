@@ -160,7 +160,7 @@ class PlaybackService : MediaLibraryService() {
         scope.cancel()
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         // Servisas baigia darbą – valdiklyje rodoma „Sustabdyta“
-        WidgetState.save(this, exo.currentMediaItem?.mediaId ?: repo.lastStationId(), false)
+        WidgetState.save(this, exo.currentMediaItem?.mediaId ?: repo.lastStationId(), false, null)
         val appContext = applicationContext
         CoroutineScope(Dispatchers.Default).launch { updateRadioWidgets(appContext) }
         effects.release()
@@ -253,14 +253,15 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private var lastWidgetState: Pair<String?, Boolean>? = null
+    private var lastWidgetState: Triple<String?, Boolean, String?>? = null
 
     /** Valdiklis pradiniame ekrane atnaujinamas tik pasikeitus stočiai arba grojimo būsenai. */
     private fun pushWidgetState() {
-        val state = exo.currentMediaItem?.mediaId to exo.playWhenReady
+        val item = exo.currentMediaItem
+        val state = Triple(item?.mediaId, exo.playWhenReady, item?.mediaMetadata?.artist?.toString())
         if (state == lastWidgetState) return
         lastWidgetState = state
-        WidgetState.save(this, state.first, state.second)
+        WidgetState.save(this, state.first, state.second, state.third)
         scope.launch { updateRadioWidgets(this@PlaybackService) }
     }
 
@@ -271,6 +272,7 @@ class PlaybackService : MediaLibraryService() {
         val meta = item.mediaMetadata.buildUpon().setArtist(song).build()
         // Tas pats adresas -> ExoPlayer atnaujina tik metaduomenis, grojimas nenutrūksta
         exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(meta).build())
+        pushWidgetState()
     }
 
     // ------------------------------------------------------------------

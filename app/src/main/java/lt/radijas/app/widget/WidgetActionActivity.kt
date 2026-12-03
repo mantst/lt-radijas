@@ -56,6 +56,20 @@ class WidgetActionActivity : ComponentActivity() {
                         true
                     }
                 }
+                ACTION_NEXT -> when {
+                    c.mediaItemCount > 1 -> {
+                        c.seekToNext()
+                        if (!c.playWhenReady) c.play()
+                        true
+                    }
+                    else -> {
+                        // Grotuvas dar neparuoštas – paleidžiama kita mėgstama po paskutinės klausytos
+                        val favs = repo.favoriteStations()
+                        val last = favs.indexOfFirst { it.id == repo.lastStationId() }
+                        val id = favs.getOrNull((last + 1).mod(favs.size.coerceAtLeast(1)))?.id
+                        id != null && c.playStation(repo, id)
+                    }
+                }
                 else -> false
             }
             if (!starting) {
@@ -92,11 +106,18 @@ class WidgetActionActivity : ComponentActivity() {
     companion object {
         const val ACTION_PLAY = "lt.radijas.app.widget.PLAY"
         const val ACTION_TOGGLE = "lt.radijas.app.widget.TOGGLE"
+        const val ACTION_NEXT = "lt.radijas.app.widget.NEXT"
 
         fun playIntent(context: Context, stationId: String): Intent =
             Intent(context, WidgetActionActivity::class.java)
                 .setAction(ACTION_PLAY)
                 .setData(Uri.parse("ltradijas://play/$stationId")) // kiekvienai stočiai savas PendingIntent
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+
+        fun nextIntent(context: Context): Intent =
+            Intent(context, WidgetActionActivity::class.java)
+                .setAction(ACTION_NEXT)
+                .setData(Uri.parse("ltradijas://next"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
 
         fun toggleIntent(context: Context): Intent =

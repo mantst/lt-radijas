@@ -5,7 +5,7 @@ Lietuviškų radijo stočių grotuvas **be įkyrios reklamos**. Jame nėra rekla
 ## Funkcijos
 - **26 lietuviškos stotys su logotipais:** LRT Radijas, LRT Klasika, LRT Opus, M-1, M-1 Plius, M-1 Dance, Lietus, Laluna, Power Hit Radio, Radiocentras, Radio R, ZIP FM, Relax FM, Gold FM, Kelyje, European Hit Radio, Easy FM, Rock FM, Žinių radijas, Radio 3 (buv. Extra FM), Geras FM, Jazz FM, Pūkas, Pūkas-2, Start FM, Marijos radijas.
 - **Garso ekvalaizeris** su išankstiniais nustatymais (Pop, Rokas, Džiazas, Klasika ir kt.), atskiromis dažnių juostomis ir žemųjų dažnių (bass) stiprinimu.
-- **Valdiklis pradiniame ekrane:** rodo grojančią stotį, turi ⏯ mygtuką ir mėgstamų stočių logotipus, todėl stotį galima paleisti neatidarius programėlės.
+- **Valdiklis pradiniame ekrane:** viena eilutė, kaip užrakinimo ekrane: stoties logotipas, pavadinimas, grojanti daina ir ⏯ ⏭ mygtukai.
 - **Grojimas fone ir užrakinus telefoną.** Valdymas pranešime, užrakinimo ekrane, ausinėmis ir per Bluetooth.
 - **Android Auto:** mėgstamos ir visos stotys, paieška ir balso komandos.
 - **Automatinis prisijungimas iš naujo.** Nutrūkus ryšiui (tunelyje, persijungiant tarp Wi-Fi ir mobiliojo ryšio), programėlė jungiasi iš naujo, o neveikiant vienam stoties adresui pereina prie atsarginio.

@@ -31,8 +31,6 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
@@ -49,9 +47,8 @@ import lt.radijas.app.ui.MainActivity
 
 /**
  * Valdiklis pradiniame ekrane:
- *  - viršuje grojanti (arba paskutinė) stotis ir ⏯ mygtukas,
- *  - apačioje mėgstamų stočių logotipai – paspaudus stotis iškart pradeda groti.
- * Kiek logotipų telpa, priklauso nuo valdiklio pločio.
+ * viena eilutė su grojančios (arba paskutinės) stoties logotipu, pavadinimu,
+ * dainos pavadinimu ir ⏯ / ⏭ mygtukais – kaip užrakinimo ekrane.
  */
 class RadioWidget : GlanceAppWidget() {
 
@@ -59,16 +56,13 @@ class RadioWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = (context.applicationContext as RadioApp).repository
-        val favorites = repo.favoriteStations()
-        val currentId = WidgetState.stationId(context) ?: repo.lastStationId() ?: favorites.firstOrNull()?.id
+        val currentId = WidgetState.stationId(context) ?: repo.lastStationId() ?: repo.favoriteStations().firstOrNull()?.id
         val current = repo.stationById(currentId)
         val playing = WidgetState.isPlaying(context)
-        val logos = withContext(Dispatchers.IO) {
-            (listOfNotNull(current) + favorites).distinctBy { it.id }
-                .associate { it.id to loadLogo(context, it.logoUrl) }
-        }
+        val song = WidgetState.song(context)
+        val logo = withContext(Dispatchers.IO) { loadLogo(context, current?.logoUrl) }
         provideContent {
-            WidgetContent(current, playing, favorites, logos)
+            WidgetContent(current, playing, song, logo)
         }
     }
 }
@@ -81,9 +75,11 @@ class RadioWidgetReceiver : GlanceAppWidgetReceiver() {
 object WidgetState {
     private fun prefs(c: Context) = c.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
-    fun save(c: Context, stationId: String?, playing: Boolean) {
-        prefs(c).edit().putString("station", stationId).putBoolean("playing", playing).apply()
+    fun save(c: Context, stationId: String?, playing: Boolean, song: String?) {
+        prefs(c).edit().putString("station", stationId).putBoolean("playing", playing).putString("song", song).apply()
     }
+
+    fun song(c: Context): String? = prefs(c).getString("song", null)
 
     fun stationId(c: Context): String? = prefs(c).getString("station", null)
     fun isPlaying(c: Context): Boolean = prefs(c).getBoolean("playing", false)
@@ -95,7 +91,6 @@ suspend fun updateRadioWidgets(context: Context) {
 
 private const val ASSET_PREFIX = "file:///android_asset/"
 private val WidgetBackground = Color(0xFF161A23)
-private val AccentYellow = Color(0xFFFDB913)
 
 private fun loadLogo(context: Context, url: String?): Bitmap? {
     if (url == null || !url.startsWith(ASSET_PREFIX)) return null
@@ -105,77 +100,72 @@ private fun loadLogo(context: Context, url: String?): Bitmap? {
     }.getOrNull()
 }
 
+/** Viena eilutė, kaip užrakinimo ekrane: logotipas, stotis ir daina, ⏯, ⏭. */
 @Composable
 private fun WidgetContent(
     current: Station?,
     playing: Boolean,
-    favorites: List<Station>,
-    logos: Map<String, Bitmap?>,
+    song: String?,
+    logo: Bitmap?,
 ) {
     val context = LocalContext.current
-    val size = LocalSize.current
-    Column(
+    val height = LocalSize.current.height
+    val logoSize = (height - 16.dp).coerceIn(32.dp, 52.dp)
+    Row(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(WidgetBackground)
-            .cornerRadius(20.dp)
-            .padding(12.dp)
+            .cornerRadius(24.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WidgetLogo(current, logos, 44.dp)
-            Spacer(GlanceModifier.width(10.dp))
-            Column(GlanceModifier.defaultWeight()) {
-                Text(
-                    current?.name ?: "LT Radijas",
-                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-                Text(
-                    if (playing) "Groja" else "Sustabdyta",
-                    style = TextStyle(color = ColorProvider(Color(0xFFB0B6C3)), fontSize = 12.sp),
-                    maxLines = 1,
-                )
-            }
-            Box(
-                modifier = GlanceModifier
-                    .size(48.dp)
-                    .background(AccentYellow)
-                    .cornerRadius(24.dp)
-                    .clickable(actionStartActivity(WidgetActionActivity.toggleIntent(context))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play),
-                    contentDescription = if (playing) "Pauzė" else "Groti",
-                    modifier = GlanceModifier.size(28.dp),
-                )
-            }
+        WidgetLogo(current, logo, logoSize)
+        Spacer(GlanceModifier.width(10.dp))
+        Column(GlanceModifier.defaultWeight()) {
+            Text(
+                current?.name ?: "LT Radijas",
+                style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+            Text(
+                if (playing) song?.takeIf { it.isNotBlank() } ?: "Groja" else "Sustabdyta",
+                style = TextStyle(color = ColorProvider(Color(0xFFB0B6C3)), fontSize = 12.sp),
+                maxLines = 1,
+            )
         }
-        if (size.height >= 110.dp && favorites.isNotEmpty()) {
-            val tile = 52.dp
-            val count = ((size.width.value - 24f + 8f) / (tile.value + 8f)).toInt().coerceIn(1, 8)
-            Spacer(GlanceModifier.height(10.dp))
-            Row(GlanceModifier.fillMaxWidth()) {
-                favorites.take(count).forEachIndexed { i, st ->
-                    if (i > 0) Spacer(GlanceModifier.width(8.dp))
-                    Box(
-                        GlanceModifier.clickable(
-                            actionStartActivity(WidgetActionActivity.playIntent(context, st.id))
-                        )
-                    ) {
-                        WidgetLogo(st, logos, tile)
-                    }
-                }
-            }
-        }
+        WidgetButton(
+            icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+            description = if (playing) "Pauzė" else "Groti",
+            intent = WidgetActionActivity.toggleIntent(context),
+        )
+        WidgetButton(
+            icon = R.drawable.ic_widget_next,
+            description = "Kita mėgstama",
+            intent = WidgetActionActivity.nextIntent(context),
+        )
     }
 }
 
 @Composable
-private fun WidgetLogo(station: Station?, logos: Map<String, Bitmap?>, size: Dp) {
-    val bitmap = station?.let { logos[it.id] }
+private fun WidgetButton(icon: Int, description: String, intent: Intent) {
+    Box(
+        modifier = GlanceModifier
+            .size(44.dp)
+            .cornerRadius(22.dp)
+            .clickable(actionStartActivity(intent)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(icon),
+            contentDescription = description,
+            modifier = GlanceModifier.size(28.dp),
+        )
+    }
+}
+
+@Composable
+private fun WidgetLogo(station: Station?, bitmap: Bitmap?, size: Dp) {
     if (bitmap != null) {
         Image(
             provider = ImageProvider(bitmap),

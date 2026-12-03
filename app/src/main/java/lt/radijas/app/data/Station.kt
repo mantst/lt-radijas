@@ -90,8 +90,15 @@ object BuiltInStations {
         ),
         StationDef(
             "power_hit", "Power Hit Radio", "Hitai", "Vilnius",
-            urls = listOf("https://ice.leviracloud.eu/phr192-mp3", "https://n02a-eu.rcs.revma.com/f31w7e0fveuvv"),
-            aliases = listOf("Power Hit Radio", "Power Hit Radio LT"),
+            // Lietuviškas PHR – tas pats srautas, kurį groja powerhitradio.tv3.lt.
+            // ice.leviracloud.eu yra estiškos Power Hit Radio serveris, todėl blokuojamas.
+            urls = listOf(
+                "https://stream.rcs.revma.com/f31w7e0fveuvv",
+                "https://n02a-eu.rcs.revma.com/f31w7e0fveuvv",
+                "https://ice2.powerhitradio.lt/PHR_AAC",
+            ),
+            aliases = listOf("Power Hit Radio LT", "PowerHitRadio Lithuania"),
+            blockUrls = listOf("leviracloud"),
         ),
         StationDef(
             "radiocentras", "Radiocentras", "Pop", "Vilnius",
