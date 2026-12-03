@@ -2,9 +2,17 @@ name: Diag3
 on:
   push:
     branches: [ diag3 ]
+permissions:
+  contents: write
 jobs:
   d:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/r.sh
+      - run: |
+          mkdir -p /tmp/o && cd /tmp/o
+          curl -sSL -A "Mozilla/5.0" -o radior.png https://radior.lt/wp-content/uploads/2026/01/logo-ico-370x370.png
+          curl -sSL -A "Mozilla/5.0" -o radior_orb.png https://cdn.onlineradiobox.com/img/l/2/26822.v8.png
+          ls -la; file *
+          git init -q -b diag3-out; git config user.name a; git config user.email a@b.c; git add -A; git commit -qm logo
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" diag3-out
