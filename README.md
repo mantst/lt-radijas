@@ -1,17 +1,21 @@
 # LT Radijas – Android programėlė
 
-Lietuviškų radijo stočių grotuvas asmeniniam naudojimui.
+Lietuviškų radijo stočių grotuvas **be įkyrios reklamos**. Jame nėra reklamų, sekimo ir registracijos, tik radijas.
 
 ## Funkcijos
-- 25 stotys: LRT Radijas, LRT Klasika, LRT Opus, M-1, M-1 Plius, M-1 Dance, Lietus, **Laluna**, Power Hit Radio, Radiocentras, ZIP FM, Relax FM, Gold FM, Kelyje, European Hit Radio, Easy FM, Rock FM, Žinių radijas, Radio 3 (buv. Extra FM), Geras FM, Jazz FM, Pūkas, Pūkas-2, Start FM, Marijos radijas.
-- Grojimas fone ir užrakinus telefoną, valdymas pranešime, užrakinimo ekrane, ausinėmis ir per Bluetooth.
-- ⏮ ⏭ perjungia **tik mėgstamas** stotis.
-- Automatinis prisijungimas iš naujo: kai nutrūksta ryšys, programėlė bando jungtis vis retesniais intervalais (1 s → 30 s), o grįžus internetui jungiasi iš karto. Jei srautas „pakimba“, prisijungia iš naujo. Jei adresas neveikia, perjungia į atsarginį.
-- Mėgstamų stočių sąrašas, kurio tvarką galima keisti (⇅ mygtukas).
-- Dainos pavadinimas (jei stotis jį siunčia).
-- Miego laikmatis, kurio pabaigoje garsas švelniai nutildomas.
-- Paieška, galima pridėti savo stotį. Ilgai palaikius stotį, galima pakeisti jos srauto adresą.
-- Stočių adresai ir logotipai automatiškai atnaujinami iš atviro katalogo radio-browser.info.
+- **26 lietuviškos stotys su logotipais:** LRT Radijas, LRT Klasika, LRT Opus, M-1, M-1 Plius, M-1 Dance, Lietus, Laluna, Power Hit Radio, Radiocentras, Radio R, ZIP FM, Relax FM, Gold FM, Kelyje, European Hit Radio, Easy FM, Rock FM, Žinių radijas, Radio 3 (buv. Extra FM), Geras FM, Jazz FM, Pūkas, Pūkas-2, Start FM, Marijos radijas.
+- **Garso ekvalaizeris** su išankstiniais nustatymais (Pop, Rokas, Džiazas, Klasika ir kt.), atskiromis dažnių juostomis ir žemųjų dažnių (bass) stiprinimu.
+- **Valdiklis pradiniame ekrane:** rodo grojančią stotį, turi ⏯ mygtuką ir mėgstamų stočių logotipus, todėl stotį galima paleisti neatidarius programėlės.
+- **Grojimas fone ir užrakinus telefoną.** Valdymas pranešime, užrakinimo ekrane, ausinėmis ir per Bluetooth.
+- **Android Auto:** mėgstamos ir visos stotys, paieška ir balso komandos.
+- **Automatinis prisijungimas iš naujo.** Nutrūkus ryšiui (tunelyje, persijungiant tarp Wi-Fi ir mobiliojo ryšio), programėlė jungiasi iš naujo, o neveikiant vienam stoties adresui pereina prie atsarginio.
+- **Mėgstamos stotys** su keičiama tvarka. ⏮ ⏭ perjungia tik mėgstamas.
+- **Patogus horizontalus vaizdas** telefone, planšetėje ir automobilio multimedijoje.
+- Grojančios dainos pavadinimas, miego laikmatis, paieška.
+- Neveikiančią stotį galima paslėpti iš sąrašo.
+
+## Atsisiuntimas
+Naujausią APK rasite skiltyje **[Releases](../../releases/latest)**. Atsisiųskite `LT-Radijas.apk` ir įdiekite telefone. Telefonas paprašys leisti diegti iš šio šaltinio.
 
 ## Android Auto
 Automobilio ekrane rodomi du sąrašai, „Mėgstamos“ ir „Visos stotys“. Galima ieškoti stoties ir naudoti balso komandą, pvz.: „Ok Google, paleisk Laluna per LT Radijas“.

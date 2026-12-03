@@ -59,4 +59,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
 }

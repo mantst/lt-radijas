@@ -101,6 +101,12 @@ object BuiltInStations {
             // Vienas katalogo įrašas „Radiocentras“ iš tikrųjų yra Rock FM
             blockUrls = listOf("rockfm", "https://stream2.rc.lt"),
         ),
+        // Buvęs „Русское Радио Балтия“ (icy-name: RUSRADIOLT)
+        StationDef(
+            "radio_r", "Radio R", "Hitai rusų kalba", "Vilnius",
+            urls = listOf("https://stream1.relaxfm.lt/rrb128.mp3"),
+            aliases = listOf("Radio R"),
+        ),
         StationDef(
             "zip_fm", "ZIP FM", "Pop, šokių", "Vilnius",
             // stream2.zipfm.lt HTTPS sertifikatas pasibaigęs – naudojamas stream1 arba http

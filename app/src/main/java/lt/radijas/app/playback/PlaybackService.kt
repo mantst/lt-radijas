@@ -47,6 +47,8 @@ import lt.radijas.app.RadioApp
 import lt.radijas.app.data.StationRepository
 import lt.radijas.app.data.USER_AGENT
 import lt.radijas.app.ui.MainActivity
+import lt.radijas.app.widget.WidgetState
+import lt.radijas.app.widget.updateRadioWidgets
 import kotlin.math.max
 import kotlin.math.min
 
@@ -157,6 +159,10 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         scope.cancel()
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        // Servisas baigia darbą – valdiklyje rodoma „Sustabdyta“
+        WidgetState.save(this, exo.currentMediaItem?.mediaId ?: repo.lastStationId(), false)
+        val appContext = applicationContext
+        CoroutineScope(Dispatchers.Default).launch { updateRadioWidgets(appContext) }
         effects.release()
         mediaSession?.run {
             player.release()
@@ -212,6 +218,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            pushWidgetState()
             if (!playWhenReady) {
                 retryJob?.cancel()
                 watchdogJob?.cancel()
@@ -227,6 +234,7 @@ class PlaybackService : MediaLibraryService() {
             retryJob?.cancel()
             PlaybackStatus.set(null)
             mediaItem?.mediaId?.let { repo.setLastStation(it) }
+            pushWidgetState()
             if (mediaItem?.mediaMetadata?.artist != null) updateSong(null)
         }
 
@@ -243,6 +251,17 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+    }
+
+    private var lastWidgetState: Pair<String?, Boolean>? = null
+
+    /** Valdiklis pradiniame ekrane atnaujinamas tik pasikeitus stočiai arba grojimo būsenai. */
+    private fun pushWidgetState() {
+        val state = exo.currentMediaItem?.mediaId to exo.playWhenReady
+        if (state == lastWidgetState) return
+        lastWidgetState = state
+        WidgetState.save(this, state.first, state.second)
+        scope.launch { updateRadioWidgets(this@PlaybackService) }
     }
 
     /** Dainos pavadinimas rodomas pranešime ir užrakinimo ekrane (kaip „atlikėjas“). */

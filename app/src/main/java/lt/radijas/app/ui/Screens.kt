@@ -551,11 +551,13 @@ private fun StationRow(
 fun StationLogo(name: String, url: String?, size: Dp, modifier: Modifier = Modifier) {
     var loaded by remember(url) { mutableStateOf(false) }
     val sized = if (size != Dp.Unspecified) Modifier.size(size) else Modifier
+    // Spalvotas fonas piešiamas tik kol nėra logotipo – kitaip suapvalintuose kampuose
+    // pro paveikslėlio kraštą prasišviečia plona spalvota linija
     BoxWithConstraints(
         modifier = modifier
             .then(sized)
             .clip(RoundedCornerShape(if (size != Dp.Unspecified) size / 5 else 16.dp))
-            .background(colorFor(name)),
+            .then(if (loaded) Modifier else Modifier.background(colorFor(name))),
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) {
@@ -574,7 +576,8 @@ fun StationLogo(name: String, url: String?, size: Dp, modifier: Modifier = Modif
                 onSuccess = { loaded = true },
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (loaded) Modifier.background(Color.White) else Modifier),
+                    // Interneto logotipai gali būti permatomi – jiems baltas fonas; įdėtieji jau turi savo foną
+                    .then(if (loaded && isRemoteLogo(url)) Modifier.background(Color.White) else Modifier),
             )
         }
     }
@@ -1241,6 +1244,10 @@ private fun initials(name: String): String =
         .mapNotNull { w -> w.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar() }
         .joinToString("")
         .ifEmpty { "♪" }
+
+/** Logotipas iš interneto (tiesiogiai arba per ArtworkProvider „/logo“), o ne įdėtas į programėlę. */
+private fun isRemoteLogo(url: String): Boolean =
+    url.startsWith("http") || (url.startsWith("content:") && "/logo?" in url)
 
 private fun plain(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
